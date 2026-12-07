@@ -37,14 +37,14 @@
     "uniauth:dev": "cd ../uniAuth && bun run dev"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@semantic-release/changelog": "^7.0.0",
     "@semantic-release/git": "^11.0.1",
-    "concurrently": "^10.0.7",
+    "concurrently": "^10.1.0",
     "kill-port": "^2.0.1",
-    "lint-staged": "^17.6.2",
-    "prettier": "^3.10.1",
+    "lint-staged": "^17.6.3",
+    "prettier": "^3.10.2",
     "semantic-release": "^26.0.1",
     "simple-git-hooks": "^2.13.1"
   },
