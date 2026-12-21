@@ -39,12 +39,12 @@
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
-    "@semantic-release/changelog": "^7.0.0",
-    "@semantic-release/git": "^11.0.1",
+    "@semantic-release/changelog": "^8.0.0",
+    "@semantic-release/git": "^12.0.0",
     "concurrently": "^10.1.0",
     "kill-port": "^2.0.1",
     "lint-staged": "^17.7.0",
-    "prettier": "^3.10.2",
+    "prettier": "^3.10.3",
     "semantic-release": "^26.0.2",
     "simple-git-hooks": "^2.13.1"
   },
