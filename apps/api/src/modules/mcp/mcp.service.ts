@@ -17,7 +17,6 @@ import * as labelService from '@/modules/labels/label.service.js';
 import * as memberService from '@/modules/members/member.service.js';
 import * as projectService from '@/modules/projects/project.service.js';
 import * as mcpRepo from './mcp.repository.js';
-import { isPeopleOnlyTarget } from './mcp.rules.js';
 import type { Agent } from './mcp.types.js';
 import {
   toCriteria,
@@ -81,21 +80,21 @@ const findAssigneeId = async (
   return member.userId;
 };
 
-/** A state of the project by name, case-insensitive, or 400 `invalid_state`. */
+/** The project and its state with this name, case-insensitive, or 400 `invalid_state`. */
 const findState = async (projectId: string, name: string, userId: string) => {
-  const detail = await projectService.getProject(projectId, userId);
+  const project = await projectService.getProject(projectId, userId);
   const wanted = name.trim().toLowerCase();
-  const state = detail.states.find((s) => s.name.toLowerCase() === wanted);
+  const state = project.states.find((s) => s.name.toLowerCase() === wanted);
   if (!state)
     throw apiError(
       400,
       'invalid_state',
-      `No state named "${name}": ${detail.states.map((s) => s.name).join(', ')}`,
+      `No state named "${name}": ${project.states.map((s) => s.name).join(', ')}`,
     );
-  return state;
+  return { project, state };
 };
 
-/** The projects the person belongs to, with their role and the checklist limits. */
+/** The projects the person belongs to: their role, the checklist limits and the agent switch. */
 export const listProjects = async (userId: string) => {
   const projects = await projectService.listProjects(userId);
   return Promise.all(
@@ -109,6 +108,7 @@ export const listProjects = async (userId: string) => {
         role: detail.role,
         checklistMin: project.checklistMin,
         checklistMax: project.checklistMax,
+        agentFullMove: project.agentFullMove,
       };
     }),
   );
@@ -251,18 +251,19 @@ export const saveItem = async (
       'invalid_input',
       'Creating an item needs project, kind and title',
     );
-  const projectId = itemId
-    ? (await itemService.getItem(itemId, userId)).projectId
+  const existing = itemId ? await itemService.getItem(itemId, userId) : null;
+  const projectId = existing
+    ? existing.projectId
     : await findProjectId(input.project!);
 
-  const state = input.state
+  const target = input.state
     ? await findState(projectId, input.state, userId)
     : null;
-  if (state && isPeopleOnlyTarget(state))
-    throw apiError(
-      403,
-      'people_only',
-      `Agents cannot move an item to ${state.name}: ask a person to do it on the website`,
+  if (target)
+    await itemService.checkAgentMove(
+      target.project,
+      existing ?? { id: null, kind: input.kind!, state: null, checklist: [] },
+      target.state,
     );
   const parentId = input.parent ? await findItemId(input.parent) : undefined;
   const assigneeId =
@@ -323,18 +324,18 @@ export const saveItem = async (
         : `${blocker.key} was added as a blocker`;
     }
   }
-  if (state) {
+  if (target) {
     // The move is its own transaction: when it fails after anything was saved, say what,
     // so the agent doesn't create the item again.
     try {
-      await itemService.moveItem(id, userId, state.id, agent);
+      await itemService.moveItem(id, userId, target.state.id, agent);
     } catch (error) {
       if (!saved) throw error;
       const refusal = await readRefusal(error);
       throw apiError(
         refusal.status,
         refusal.code,
-        `${saved}, but it was not moved to ${state.name}: ${refusal.message}`,
+        `${saved}, but it was not moved to ${target.state.name}: ${refusal.message}`,
       );
     }
   }

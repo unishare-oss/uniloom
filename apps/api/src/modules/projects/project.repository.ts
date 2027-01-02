@@ -11,6 +11,7 @@ export const createProject = async (data: {
   name: string;
   keyPrefix: string;
   mode: ProjectMode;
+  agentFullMove?: boolean;
   ownerId: string;
 }) => {
   const preset = PRESETS[data.mode];
@@ -20,6 +21,7 @@ export const createProject = async (data: {
         name: data.name,
         keyPrefix: data.keyPrefix,
         mode: data.mode,
+        agentFullMove: data.agentFullMove,
         ...preset.switches,
         states: {
           create: preset.states.map((state, position) => ({

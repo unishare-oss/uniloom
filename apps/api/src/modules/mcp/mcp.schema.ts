@@ -44,7 +44,7 @@ export const saveItemSchema = z.object({
     .string()
     .optional()
     .describe(
-      'State name to move the item to, e.g. "In Progress". Ready and Done are for people.',
+      'State name to move the item to, e.g. "In Progress". Ready and Done need agentFullMove on for the project, and your person to ask for the move.',
     ),
   blockedBy: z
     .array(z.string())

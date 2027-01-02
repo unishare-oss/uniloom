@@ -1,5 +1,6 @@
 "use client";
 
+import { AgentMoveSetting } from "@/components/projects/agent-move-setting";
 import { DeleteProjectSection } from "@/components/projects/delete-project-section";
 import { GithubSettings } from "@/components/projects/github-settings";
 import { LabelsSection } from "@/components/projects/labels-section";
@@ -28,6 +29,13 @@ export const SettingsPage = ({ projectId }: { projectId: string }) => {
       {error && <p role="alert">{error.message}</p>}
       {!project && !error && <Skeleton className="h-64 w-full rounded-xl" />}
       {project && <SettingsForm key={project.updatedAt} project={project} />}
+      {project && (
+        <AgentMoveSetting
+          projectId={project.id}
+          agentFullMove={project.agentFullMove}
+          canEditSettings={project.canEditSettings}
+        />
+      )}
       {project && (
         <LabelsSection
           projectId={project.id}

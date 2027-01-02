@@ -11,6 +11,7 @@ const itemView = {
       checklistMin: true,
       checklistMax: true,
       selfClaimAllowed: true,
+      agentFullMove: true,
     },
   },
   state: { select: { id: true, name: true, key: true, category: true } },

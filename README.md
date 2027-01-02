@@ -1,10 +1,10 @@
 # Uniloom
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-5+-3178C6?logo=typescript)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript)](https://www.typescriptlang.org/)
 [![Bun](https://img.shields.io/badge/Bun-1.4-000000?logo=bun)](https://bun.sh/)
-[![Next.js](https://img.shields.io/badge/Next.js-16.3-black?logo=nextdotjs)](https://nextjs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16.5-black?logo=nextdotjs)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.2-61DAFB?logo=react)](https://react.dev/)
-[![Hono](https://img.shields.io/badge/Hono-4.13-E36002?logo=hono)](https://hono.dev/)
+[![Hono](https://img.shields.io/badge/Hono-5.0-E36002?logo=hono)](https://hono.dev/)
 [![Prisma](https://img.shields.io/badge/Prisma-7.10-2D3748?logo=prisma)](https://www.prisma.io/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql)](https://www.postgresql.org/)
 [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-v4-38B2AC?logo=tailwindcss)](https://tailwindcss.com/)
@@ -36,7 +36,7 @@ See [`MVP.md`](MVP.md) for the spec and build order.
 | Layer        | Technology                                                       |
 | ------------ | ---------------------------------------------------------------- |
 | Frontend     | Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/ui     |
-| Backend      | Hono 4 on Bun, Prisma 7, PostgreSQL 17                           |
+| Backend      | Hono 5 on Bun, Prisma 7, PostgreSQL 17                           |
 | Auth         | Better Auth as the OIDC client, uniAuth as the identity provider |
 | State        | TanStack Query 5                                                 |
 | API contract | Orval (OpenAPI codegen)                                          |

@@ -23,6 +23,9 @@ import { toRelated } from './item-document.utils.js';
 import * as itemDocumentRepo from './item-document.repository.js';
 import type {
   ActivityChange,
+  AgentMoveItem,
+  AgentMoveProject,
+  AgentMoveTarget,
   GithubPullRequestLine,
   ItemAgent,
   ItemRow,
@@ -318,14 +321,11 @@ const finishFeature = async (
   tx: Prisma.TransactionClient,
   item: NonNullable<Awaited<ReturnType<typeof itemRepo.findItemForMove>>>,
 ) => {
-  const finished = ['DONE', 'CANCELED'].includes(item.state.category);
-  if (finished && item.parentId) {
+  if (itemRules.isFinished(item.state.category) && item.parentId) {
     // Locked, so two slices finishing at once each see the other as finished.
     await itemRepo.lockItem(tx, item.parentId);
     const parent = await itemRepo.findParent(tx, item.parentId);
-    const open =
-      parent?.state.category !== 'DONE' &&
-      parent?.state.category !== 'CANCELED';
+    const open = parent && !itemRules.isFinished(parent.state.category);
     if (
       parent?.kind === 'FEATURE' &&
       open &&
@@ -346,8 +346,29 @@ const finishFeature = async (
 };
 
 /**
- * Moves an item to another state: who may move it, the Done role check, then the
- * checklist gate. A slice that finishes can finish its feature too.
+ * Refuses a move to Ready or Done that an agent may not make. MCP calls it before it saves
+ * anything, and `moveItem` again under the item lock, because the item or the project's switch
+ * can change in between.
+ */
+export const checkAgentMove = async (
+  project: AgentMoveProject,
+  item: AgentMoveItem,
+  target: AgentMoveTarget,
+  db: Prisma.TransactionClient = prisma,
+) => {
+  const children = item.id ? await itemRepo.findChildren(db, item.id) : [];
+  const error = itemRules.agentMoveError(project, item, children, target);
+  if (error)
+    throw apiError(
+      error.code === 'people_only' ? 403 : 409,
+      error.code,
+      error.message,
+    );
+};
+
+/**
+ * Moves an item to another state: who may move it, the Done role check, what agents may do,
+ * then the checklist gate. A slice that finishes can finish its feature too.
  */
 export const moveItem = async (
   id: string,
@@ -377,6 +398,7 @@ export const moveItem = async (
         'forbidden',
         'Only owners and managers can move a ticket to Done',
       );
+    if (agent) await checkAgentMove(item.project, item, target, tx);
     const error = itemRules.checklistError(
       item.project,
       item.kind,
