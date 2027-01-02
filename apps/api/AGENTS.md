@@ -123,7 +123,7 @@ Responses, errors and input, from `src/http.ts` (the same shape as Unishare's AP
   queries must go through `findMember`/`requireRole` or filter `project.deletedAt`. Other
   rows are hard-deleted.
 - Change `prisma/schema.prisma` and add a migration for schema changes. Regenerate
-  the Prisma client; never edit `src/generated/prisma` or an applied migration.
+  the Prisma client (`bun run db:generate`; plain `prisma` is version 8, see TD-025); never edit `src/generated/prisma` or an applied migration.
 - Keep tests close to behavior under `src/` (`*.spec.ts`); use `test/` for end-to-end
   checks against the database (`*.e2e-spec.ts`).
 - Run focused checks with `bun run --cwd apps/api typecheck`, `lint`, `test`, and
