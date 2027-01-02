@@ -55,8 +55,10 @@ Each project has a switch, "Agents can move to Ready and Done" (`agentFullMove` 
 - **Off** (the default): both moves answer `people_only`. People make them on the website.
 - **On**: you may make them, with your person's role, **only when the user says so**. A
   project's `AGENTS.md` may allow more.
-  - "Move it to Ready": the slice needs the project's minimum checklist, otherwise
-    `criteria_incomplete`.
+  - "Move it to Ready": move it. If nobody has chosen about reviews for this slice, by
+    answering, in `AGENTS.md` or in the message itself ("just move it"), ask once first (see
+    step 6 of the [Guided workflow](#guided-workflow)). The slice needs the project's minimum
+    checklist, otherwise `criteria_incomplete`.
   - "Move it to Done", `githubMovesDone` false: tick what is met, then move it. In a Guided
     project go through In Review first (`review_required` otherwise). In both modes every
     child must be Done or Canceled (`children_open`).
@@ -112,6 +114,8 @@ sequenceDiagram
     Agent->>User: proposed split into slices
     User->>Agent: confirm
     Agent->>U: feature and slices in Aligning, checklists, SPEC per slice
+    Agent->>User: risk levels, offer a review
+    User->>Agent: architecture, spec, both or skip
     User->>U: read SPEC, move slice to Ready
     Agent->>U: In Progress, tick each item with evidence
     Agent->>U: REFERENCE change document, In Review
@@ -149,9 +153,45 @@ A function never gets its own document.
    `ticket`), with `sourceProposalId` set to the proposal's id. Follow
    [DESIGN.md](DESIGN.md). A choice that outlives the slice gets an
    `ADR` (also with `ticket`); it starts Proposed and the user accepts it.
-6. **Wait.** Tell the user the slices and SPECs are ready to read, with their URLs. Do not
-   write code until the slice is Ready: the user moves it, or tells you to (see [Ready and Done](#ready-and-done)). Re-read it with `get_item` before
-   starting. If a SPEC changes after Ready, tell the user: they review it again.
+6. **Offer a review, then wait.** For Guided slices with a SPEC. Give the user one list of
+   the slices with their URLs, riskiest first, each with:
+   - its risk level, the areas behind it (dependencies, backend, env, server, security,
+     database) and a one-line reason, by the levels in
+     [ARCH-REVIEW.md](ARCH-REVIEW.md) step 3. It is your level until an architecture review
+     confirms or changes it;
+   - what to read: **high**, the whole SPEC; **medium**, the section you name; **low**,
+     nothing.
+
+   Then ask one question for all of them, where the user may answer per slice: an
+   **architecture** review, a **spec** review, **both** or **skip**. Say how many reviewers
+   that starts.
+
+   Reviews are optional. Skip means no review, and you don't ask again for that slice. It
+   answers only this question: a slice moves to Ready when the user also says so ("skip,
+   move it to Ready") and you may (see [Ready and Done](#ready-and-done)), or when they move
+   it. The same holds after a review, even one without findings.
+
+   The project's `AGENTS.md` may answer for every slice, and then you don't ask:
+   `Reviews before Ready: ask` (the default), `architecture`, `spec`, `both` or `skip`.
+   Missing or unreadable means `ask`. What the user says for a slice wins. The line never
+   gives permission to move.
+
+   Running a review:
+   - Each one runs in its own fresh subagent, one slice per reviewer, in parallel. Fresh,
+     never a fork: the reviewer must not see your reasoning. Its prompt is only the full
+     path of [ARCH-REVIEW.md](ARCH-REVIEW.md) or [SPEC-REVIEW.md](SPEC-REVIEW.md), the slice
+     key and the repository path. Give it only read tools where your agent tool can.
+   - No subagents in this tool: follow the file yourself and say it wasn't independent.
+   - A reviewer that failed or couldn't read the ticket: say so. It doesn't count as a
+     review.
+   - Give the user the decisions and critical findings first, then the rest. Findings are
+     advice: they choose what to fix, and may move to Ready with findings open. Write the
+     critical ones they leave open in the SPEC's Edge cases.
+   - After SPEC fixes, offer the same review on the new version once.
+
+   Do not write code until the slice is Ready. Re-read it with `get_item` before starting. If
+   a SPEC changes after Ready, tell the user: they review it again.
+
 7. **Build**: `save_item` with `state: "In Progress"`. The PR description closes the
    slice (see [Branches and pull requests](#branches-and-pull-requests)). Tick each item with
    `check_criterion` **the moment it is met**, with evidence: the test that proves it and
@@ -240,6 +280,7 @@ Use the `uniloom` skill to track all work in the Uniloom project with key prefix
 this repository.
 
 - Confirm the scope and the split before creating anything.
+- Reviews before Ready: ask
 - Do not start code until I move the slice to Ready.
 - Stop at In Review.
 ```

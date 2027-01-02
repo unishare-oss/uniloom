@@ -13,7 +13,7 @@ uniloom/
 ├── apps/
 │   ├── api/             # Hono API on Bun, Prisma schema and migrations
 │   └── web/             # Next.js App Router application
-├── skill/               # Agent skill files (SKILL.md, DESIGN.md, ...), written after the MCP server
+├── skill/               # Agent skill files (SKILL.md, DESIGN.md, ARCH-REVIEW.md, SPEC-REVIEW.md, ...), written after the MCP server
 ├── docs/                # Plans, ADRs and tech debt (see docs/README.md)
 ├── .github/workflows/   # CI, image builds, release (see README.md)
 ├── docker-compose.yml   # Docker: PostgreSQL, migrations, API and web

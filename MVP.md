@@ -288,6 +288,8 @@ Written after the MCP server works, so they describe the real tools.
 | `DESIGN.md`                            | skill folder                             | How to write a design: which functions count, how to write "why", when to use a sequence diagram vs a flowchart     |
 | `SLICES.md`                            | skill folder                             | How to split a feature into vertical slices with 3–6 items                                                          |
 | `MERMAID.md`                           | skill folder                             | Diagram rules                                                                                                       |
+| `ARCH-REVIEW.md`                       | skill folder                             | What the architecture reviewer checks in a SPEC before Ready, and the risk levels                                   |
+| `SPEC-REVIEW.md`                       | skill folder                             | What the spec reviewer checks in a SPEC before Ready                                                                |
 | Rules block                            | Each project's `AGENTS.md` / `CLAUDE.md` | **Project specifics**: project key, labels, personal rules ("confirm before creating", "stop at In Review")         |
 | Slash command (optional)               | `~/.claude/commands/`                    | A shortcut such as `/feat` to start a feature discussion                                                            |
 
@@ -341,7 +343,7 @@ uniloom/
 ├── apps/
 │   ├── api/   # Hono: REST, Better Auth, MCP (/mcp), rules engine, Prisma
 │   └── web/   # Next.js: board, items, designs, reviews, ADRs, settings
-├── skill/     # SKILL.md, DESIGN.md, SLICES.md, MERMAID.md
+├── skill/     # SKILL.md, DESIGN.md, SLICES.md, MERMAID.md, ARCH-REVIEW.md, SPEC-REVIEW.md
 └── MVP.md
 ```
 
