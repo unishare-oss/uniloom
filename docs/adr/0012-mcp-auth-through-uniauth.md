@@ -37,7 +37,8 @@ Option 2.
   Uniloom, or hasn't accepted its terms, is refused.
 - **Access is the person's project role.** Tools call the same services as the website,
   so role and workflow rules apply unchanged. There are no Uniloom scopes. The one MCP-only
-  rule is §9's: agents can't move to Ready or Done.
+  rule is §9's: agents can't move to Ready or Done. (Amended by Uniloom ADR-4: an owner can
+  let agents make both moves, per project.)
 - The activity log records the OAuth client id from the token as "which agent".
 
 ## Consequences

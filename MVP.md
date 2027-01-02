@@ -148,11 +148,11 @@ sequenceDiagram
 1. **Discuss** the feature in the terminal with the agent until you agree.
 2. **Agent creates** the feature and its slices over MCP, in **Aligning**. Each slice gets 3–6 done-when items and a **design**.
 3. **You read** each design on the website. Change requests go back to the agent in the terminal. Any edit to an approved design **resets the approval**.
-4. **A manager approves** the design on the website, and the slice moves to **Ready**. Only people can do this. There is no MCP tool for it.
+4. **A manager approves** the design on the website, and the slice moves to **Ready**. Only people approve; there is no MCP tool for it. An agent may make the move to Ready when the project's switch allows it (§9).
 5. **Agent implements:** In Progress. It ticks each item **the moment it's met**, links the commit and PR, and writes the change document.
 6. **In Review** is allowed only when every checklist item is ticked.
 7. **You review** on the website: the approved design next to what was built (planned vs actual), the checklist, the commits.
-8. **Done** after merge. Set by a manager, never by an agent.
+8. **Done** after merge. Set by a manager, or by their agent when they say so and the project's switch allows it (§9).
 9. **Blocked:** if the agent can't finish without a person, the slice moves to Blocked with a reason.
 
 ### Splitting a feature into slices
@@ -259,7 +259,15 @@ Agents connect with `claude mcp add` to `https://<api>/mcp` (Streamable HTTP), s
 | Labels and states | `list_labels`, `list_states`                                                                                                      |
 | Record            | `link_commit`, `set_item_dev` (branch, PR), `save_document`, `get_document`, `list_documents`, `list_items_missing_docs`          |
 
-**There are no MCP tools to** approve a design, accept an ADR, move to Ready, or move to Done. Those happen only on the website, by people.
+**There are no MCP tools to** approve a design or accept an ADR. Those happen only on the website, by people.
+
+**Moving to Ready and Done** is for people too, unless an owner turns on "Agents can move to Ready and Done" (off by default, set when the project is created or later in Settings). While it is on, an agent makes these moves with its person's role, when its person says so:
+
+- To Ready: a slice needs the project's minimum checklist, otherwise `criteria_incomplete`.
+- To Done: in a Guided project only from In Review (`review_required`), and in both modes only when every child is Done or Canceled (`children_open`).
+- While it is off, both moves answer `people_only`.
+
+People on the website are not held to these extra rules.
 
 ### Server behaviour
 
