@@ -1,7 +1,7 @@
 # TD-025: Queries and migrations still run on Prisma 7
 
 Status: Open
-Found: 2027-01-02, when `dev` moved to the package versions on `main`
+Found: 2027-01-02, in c01dd02 (no plan), when `dev` moved to the package versions on `main`
 
 ## Problem
 
@@ -14,7 +14,8 @@ version 8 CLI yet. Plain `prisma migrate` and `prisma generate` fail with `CLI.V
 
 Prisma's own upgrade guide starts this way, with both versions on one database. Finishing it
 means rewriting every repository, the seed and the tests, replacing Better Auth's Prisma
-adapter, and signing every existing database, production included. That is a feature of its own.
+adapter, and signing every existing database, production included. It also replaces
+[ADR-0002](../adr/0002-prisma-over-drizzle.md)'s Prisma 7 choice. That is a feature of its own.
 
 ## Fix
 

@@ -5,6 +5,7 @@ import { Scalar } from '@scalar/hono-api-reference';
 import { Hono } from 'hono';
 import { openAPIRouteHandler } from 'hono-openapi';
 import { HTTPException } from 'hono/http-exception';
+import { routePath } from 'hono/route';
 import { Prisma } from '@/generated/prisma/client.js';
 import { apiError } from '@/http.js';
 import { healthRoutes } from '@/modules/health/health.routes.js';
@@ -14,8 +15,12 @@ import { apiRoutes } from '@/routes/index.js';
 
 /** The API. Everything under /api except health is in routes/index.ts. */
 export const app = new Hono();
+// The last matched route is the handler's. Without these two, a trace is named after this
+// middleware's own path (`GET /*`): Hono 5 puts the current route back before the span ends.
 const httpTelemetry = httpInstrumentationMiddleware({
   serviceName: 'uniloom-api',
+  getRoute: (c) => routePath(c, -1),
+  spanNameFactory: (c) => `${c.req.method} ${routePath(c, -1)}`,
 });
 app.use('*', async (c, next) => {
   if (c.req.path === '/health' || c.req.path === '/api/health') return next();
