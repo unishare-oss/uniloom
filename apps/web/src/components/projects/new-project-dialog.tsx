@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
 import { successMessage } from "@/lib/api/fetcher";
 import {
   getListProjectsQueryKey,
@@ -38,7 +39,7 @@ const MODES = [
   },
 ] as const;
 
-/** Name, key prefix and mode; opens the new project's board when it's created. */
+/** Name, key prefix, mode and the agent switch; opens the new project's board when it's created. */
 export const NewProjectDialog = ({ trigger }: { trigger: ReactElement }) => {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -46,6 +47,7 @@ export const NewProjectDialog = ({ trigger }: { trigger: ReactElement }) => {
   const [name, setName] = useState("");
   const [keyPrefix, setKeyPrefix] = useState("");
   const [mode, setMode] = useState<"GUIDED" | "STANDARD">("GUIDED");
+  const [agentFullMove, setAgentFullMove] = useState(false);
   const create = useCreateProject({
     mutation: {
       onSuccess: async (res) => {
@@ -53,6 +55,8 @@ export const NewProjectDialog = ({ trigger }: { trigger: ReactElement }) => {
           queryKey: getListProjectsQueryKey(),
         });
         setOpen(false);
+        // Off again, so the next project doesn't start with it on unnoticed.
+        setAgentFullMove(false);
         toast.success(successMessage(res));
         router.push(`/p/${res.data.id}`);
       },
@@ -68,7 +72,9 @@ export const NewProjectDialog = ({ trigger }: { trigger: ReactElement }) => {
           className="flex flex-col gap-5"
           onSubmit={(event) => {
             event.preventDefault();
-            create.mutate({ data: { name: name.trim(), keyPrefix, mode } });
+            create.mutate({
+              data: { name: name.trim(), keyPrefix, mode, agentFullMove },
+            });
           }}
         >
           <DialogHeader>
@@ -132,6 +138,23 @@ export const NewProjectDialog = ({ trigger }: { trigger: ReactElement }) => {
               ))}
             </RadioGroup>
           </fieldset>
+
+          <label className="flex items-center gap-4 rounded-lg border p-3.5">
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="text-sm font-semibold">
+                Agents can move to Ready and Done
+              </span>
+              <span className="text-sm leading-snug text-muted-foreground">
+                When its person says so, within that person&rsquo;s role. You
+                can change this later in Settings.
+              </span>
+            </span>
+            <Switch
+              aria-label="Agents can move to Ready and Done"
+              checked={agentFullMove}
+              onCheckedChange={setAgentFullMove}
+            />
+          </label>
 
           <DialogFooter>
             <Button
