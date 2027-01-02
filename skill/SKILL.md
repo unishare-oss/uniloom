@@ -55,10 +55,13 @@ Each project has a switch, "Agents can move to Ready and Done" (`agentFullMove` 
 - **Off** (the default): both moves answer `people_only`. People make them on the website.
 - **On**: you may make them, with your person's role, **only when the user says so**. A
   project's `AGENTS.md` may allow more.
-  - "Move it to Ready": move it. If nobody has chosen about reviews for this slice, by
-    answering, in `AGENTS.md` or in the message itself ("just move it"), ask once first (see
-    step 6 of the [Guided workflow](#guided-workflow)). The slice needs the project's minimum
-    checklist, otherwise `criteria_incomplete`.
+  - "Move it to Ready": move it. The slice needs the project's minimum checklist, otherwise
+    `criteria_incomplete`. For a Guided slice with a SPEC, first settle the review question
+    of step 6 in the [Guided workflow](#guided-workflow):
+    - already offered, skipped, or "just move it": move it, don't ask again;
+    - nobody has chosen, and `AGENTS.md` doesn't: offer it once, then do what they answer;
+    - a review was chosen, by the user or in `AGENTS.md`, and hasn't run: run it and report.
+      Then wait for the user's word again, because they said "move" before the report.
   - "Move it to Done", `githubMovesDone` false: tick what is met, then move it. In a Guided
     project go through In Review first (`review_required` otherwise). In both modes every
     child must be Done or Canceled (`children_open`).
@@ -169,7 +172,7 @@ A function never gets its own document.
    Reviews are optional. Skip means no review, and you don't ask again for that slice. It
    answers only this question: a slice moves to Ready when the user also says so ("skip,
    move it to Ready") and you may (see [Ready and Done](#ready-and-done)), or when they move
-   it. The same holds after a review, even one without findings.
+   it. The same holds after a review, even one without findings: wait for their word.
 
    The project's `AGENTS.md` may answer for every slice, and then you don't ask:
    `Reviews before Ready: ask` (the default), `architecture`, `spec`, `both` or `skip`.
@@ -180,14 +183,16 @@ A function never gets its own document.
    - Each one runs in its own fresh subagent, one slice per reviewer, in parallel. Fresh,
      never a fork: the reviewer must not see your reasoning. Its prompt is only the full
      path of [ARCH-REVIEW.md](ARCH-REVIEW.md) or [SPEC-REVIEW.md](SPEC-REVIEW.md), the slice
-     key and the repository path. Give it only read tools where your agent tool can.
+     key and the repository path. Where your agent tool can, give it only read tools,
+     Uniloom's included.
    - No subagents in this tool: follow the file yourself and say it wasn't independent.
    - A reviewer that failed or couldn't read the ticket: say so. It doesn't count as a
      review.
    - Give the user the decisions and critical findings first, then the rest. Findings are
      advice: they choose what to fix, and may move to Ready with findings open. Write the
-     critical ones they leave open in the SPEC's Edge cases.
-   - After SPEC fixes, offer the same review on the new version once.
+     critical ones they leave open in the SPEC's Edge cases, before the move.
+   - After SPEC fixes, offer the same review on the new version once, also when `AGENTS.md`
+     chose it.
 
    Do not write code until the slice is Ready. Re-read it with `get_item` before starting. If
    a SPEC changes after Ready, tell the user: they review it again.
