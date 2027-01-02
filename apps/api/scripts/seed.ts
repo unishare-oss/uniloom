@@ -76,7 +76,11 @@ const SEED_PROJECTS = {
   TN: 'Seed · Mentions',
   TH: 'Seed · GitHub',
   TB: 'Seed · Agent moves',
+  TP: 'Seed · Done by GitHub',
 };
+
+/** The repository that `seedGithub` maps, connected through a fake installation. */
+const SEED_MAPPED_REPOSITORY = 900_000_011;
 
 /** Shared-account cases use real UniAuth sign-in; the seed must never fabricate acceptance. */
 const SHARED_ACCOUNT_SCENARIOS = [
@@ -1811,11 +1815,40 @@ const seedAgentMoves = async (ownerId: string) => {
   note(progress.key, 'agent: move to Done → review_required');
 };
 
+/** Done left to GitHub (UN-22): both switches on and a mapped repo. Run it after `seedGithub`. */
+const seedDoneByGithub = async (ownerId: string) => {
+  const { project, item } = await seedProject('TP', 'GUIDED', ownerId, []);
+  await updateProject(project.id, ownerId, {
+    agentFullMove: true,
+    doneOnMerge: true,
+  });
+  await prisma.projectRepository.create({
+    data: { projectId: project.id, repositoryId: SEED_MAPPED_REPOSITORY },
+  });
+  const feature = await item({
+    kind: 'FEATURE',
+    title: 'Feature. It goes to Done with its slice below',
+    state: 'In Progress',
+  });
+  const review = await item({
+    kind: 'SLICE',
+    title:
+      'Agent: move me to Done → done_on_merge; you on the website: move me to Done → works',
+    parentId: feature.id,
+    state: 'In Review',
+  });
+  await addEntries(review.id, ownerId, ['One', 'Two', 'Three'], 3);
+  note(
+    review.key,
+    'agent: move to Done → done_on_merge; Settings → GitHub: switch "Move to Done when merged" off, ask again → works',
+  );
+};
+
 /** GitHub (UN-10): a fake installation with a mapped and an unmapped repo, and a linked pull request. */
 const seedGithub = async (ownerId: string) => {
   const { project, item } = await seedProject('TH', 'STANDARD', ownerId, []);
   const installationId = 900_000_001;
-  const mappedId = 900_000_011;
+  const mappedId = SEED_MAPPED_REPOSITORY;
   await prisma.githubInstallation.upsert({
     where: { id: installationId },
     create: { id: installationId, accountLogin: 'seed-org' },
@@ -1984,6 +2017,7 @@ await seedMyRequests(owner.id);
 await seedDeleteProject(owner.id);
 await seedGithub(owner.id);
 await seedAgentMoves(owner.id);
+await seedDoneByGithub(owner.id);
 await addOtherOwners(
   owner.id,
   others.map((user) => user.id),
