@@ -32,7 +32,7 @@ export const buildServer = (agent: Agent) => {
     'list_projects',
     {
       description:
-        'The projects you belong to: key, name, mode, your role, the checklist limits (checklistMin, checklistMax; null means no limit) and agentFullMove (whether agents may move items to Ready and Done).',
+        'The projects you belong to: key, name, mode, your role, the checklist limits (checklistMin, checklistMax; null means no limit), agentFullMove (whether agents may move items to Ready and Done) and githubMovesDone (GitHub moves merged tickets to Done here, so agents cannot).',
     },
     async () => {
       try {
@@ -125,7 +125,7 @@ export const buildServer = (agent: Agent) => {
     'save_item',
     {
       description:
-        'Returns a compact confirmation; get_item has full detail. Create an item (no key: needs project, kind and title) or update one (key). Set state to move it; Ready and Done are refused with people_only unless the project has agentFullMove on; then move there only when your person says so. assignee is me, none or a member email. blockedBy adds the items this one waits on and never removes; use remove_blocker to remove one.',
+        'Returns a compact confirmation; get_item has full detail. Create an item (no key: needs project, kind and title) or update one (key). Set state to move it; Ready and Done are refused with people_only unless the project has agentFullMove on; then move there only when your person says so. Done is refused with done_on_merge where list_projects shows githubMovesDone. assignee is me, none or a member email. blockedBy adds the items this one waits on and never removes; use remove_blocker to remove one.',
       inputSchema: saveItemSchema,
     },
     async (input) => {

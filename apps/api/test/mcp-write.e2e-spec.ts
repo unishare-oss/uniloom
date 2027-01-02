@@ -30,31 +30,8 @@ describe('mcp write tools (e2e)', () => {
   });
 
   /** Calls a tool through /mcp; returns whether it failed and its text. */
-  const tool = async (
-    token: string,
-    name: string,
-    args: Record<string, unknown> = {},
-  ) => {
-    const res = await api.call('/mcp', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: { name, arguments: args },
-      }),
-    });
-    expect(res.status).toBe(200);
-    const { result } = (await res.json()) as {
-      result: { isError?: boolean; content: { text: string }[] };
-    };
-    return { isError: result.isError === true, text: result.content[0].text };
-  };
+  const tool = (token: string, name: string, args?: Record<string, unknown>) =>
+    api.callTool(token, name, args);
 
   /** A tool call that must succeed; returns its parsed answer. */
   const ok = async (
@@ -1076,7 +1053,7 @@ describe('mcp write tools (e2e)', () => {
   });
 
   describe('list_projects', () => {
-    it('returns key, name, mode, role, the checklist limits and the agent switch', async () => {
+    it('returns key, name, mode, role, the checklist limits, the agent switch and whether GitHub moves Done', async () => {
       const w = await setup();
       const asOwner = await ok(w.ownerToken, 'list_projects');
       expect(asOwner).toEqual([
@@ -1088,6 +1065,7 @@ describe('mcp write tools (e2e)', () => {
           checklistMin: 3,
           checklistMax: 6,
           agentFullMove: false,
+          githubMovesDone: false,
           url: `http://127.0.0.1:3013/p/${w.id}`,
         },
       ]);

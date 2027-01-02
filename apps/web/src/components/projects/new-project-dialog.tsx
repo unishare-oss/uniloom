@@ -150,8 +150,9 @@ export const NewProjectDialog = ({ trigger }: { trigger: ReactElement }) => {
                 Agents can move to Ready and Done
               </span>
               <span className="text-sm leading-snug text-muted-foreground">
-                When its person says so, within that person&rsquo;s role. You
-                can change this later in Settings.
+                When its person says so, within that person&rsquo;s role. Where
+                GitHub moves merged tickets to Done, agents leave Done to it.
+                You can change this later in Settings.
               </span>
             </span>
             <Switch

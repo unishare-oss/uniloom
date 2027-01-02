@@ -266,6 +266,7 @@ Agents connect with `claude mcp add` to `https://<api>/mcp` (Streamable HTTP), s
 - To Ready: a slice needs the project's minimum checklist, otherwise `criteria_incomplete`.
 - To Done: in a Guided project only from In Review (`review_required`), and in both modes only when every child is Done or Canceled (`children_open`).
 - While it is off, both moves answer `people_only`.
+- Where GitHub moves merged tickets to Done, agents can't (`done_on_merge`): a Guided project with "Move to Done when merged" on and a connected repository mapped. GitHub or a person makes that move. Ready stays as above.
 
 People on the website are not held to these extra rules.
 
@@ -287,6 +288,8 @@ Written after the MCP server works, so they describe the real tools.
 | `DESIGN.md`                            | skill folder                             | How to write a design: which functions count, how to write "why", when to use a sequence diagram vs a flowchart     |
 | `SLICES.md`                            | skill folder                             | How to split a feature into vertical slices with 3–6 items                                                          |
 | `MERMAID.md`                           | skill folder                             | Diagram rules                                                                                                       |
+| `ARCH-REVIEW.md`                       | skill folder                             | What the architecture reviewer checks in a SPEC before Ready, and the risk levels                                   |
+| `SPEC-REVIEW.md`                       | skill folder                             | What the spec reviewer checks in a SPEC before Ready                                                                |
 | Rules block                            | Each project's `AGENTS.md` / `CLAUDE.md` | **Project specifics**: project key, labels, personal rules ("confirm before creating", "stop at In Review")         |
 | Slash command (optional)               | `~/.claude/commands/`                    | A shortcut such as `/feat` to start a feature discussion                                                            |
 
@@ -340,7 +343,7 @@ uniloom/
 ├── apps/
 │   ├── api/   # Hono: REST, Better Auth, MCP (/mcp), rules engine, Prisma
 │   └── web/   # Next.js: board, items, designs, reviews, ADRs, settings
-├── skill/     # SKILL.md, DESIGN.md, SLICES.md, MERMAID.md
+├── skill/     # SKILL.md, DESIGN.md, SLICES.md, MERMAID.md, ARCH-REVIEW.md, SPEC-REVIEW.md
 └── MVP.md
 ```
 

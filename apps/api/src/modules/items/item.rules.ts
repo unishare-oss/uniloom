@@ -207,12 +207,14 @@ export const isFinished = (category: StateCategory) => {
  * Why an agent can't move an item to `target`, or null when it can (MVP.md §9). Only moves to
  * Ready and Done are held back, and only for agents: a person on the website is never checked
  * here. The move itself checks the person's role and that every entry is ticked.
+ * `githubMovesDone` is true where GitHub moves merged tickets to Done: agents leave it to GitHub.
  */
 export const agentMoveError = (
   project: AgentMoveProject,
   item: AgentMoveItem,
   children: readonly { state: { category: StateCategory } }[],
   target: AgentMoveTarget,
+  githubMovesDone: boolean,
 ) => {
   const toReady = target.key === 'ready';
   const toDone = target.category === 'DONE';
@@ -223,6 +225,13 @@ export const agentMoveError = (
       message: `Agents cannot move an item to ${target.name} in this project: ask a person to do it on the website`,
     };
   if (item.state?.id === target.id) return null;
+  // Before review_required, so an agent isn't sent through In Review for a move it can't make.
+  if (toDone && githubMovesDone)
+    return {
+      code: 'done_on_merge',
+      message:
+        "Agents can't move items to Done in this project: GitHub does it when the pull request merges. Already merged, or no pull request: ask a person to do it on the website",
+    };
   if (toDone && project.mode === 'GUIDED' && item.state?.key !== 'in_review')
     return {
       code: 'review_required',

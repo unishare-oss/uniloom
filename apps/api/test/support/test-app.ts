@@ -99,6 +99,33 @@ export const startTestApi = async () => {
     return { ...session, profile };
   };
 
+  /** Calls an MCP tool with an agent's token; returns whether it failed and its text. */
+  const callTool = async (
+    token: string,
+    name: string,
+    args: Record<string, unknown> = {},
+  ) => {
+    const res = await call('/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: args },
+      }),
+    });
+    expect(res.status).toBe(200);
+    const { result } = (await res.json()) as {
+      result: { isError?: boolean; content: { text: string }[] };
+    };
+    return { isError: result.isError === true, text: result.content[0].text };
+  };
+
   return {
     app,
     uniauth,
@@ -108,6 +135,7 @@ export const startTestApi = async () => {
     newProfile,
     signIn,
     signInReady,
+    callTool,
     close: () => uniauth.close(),
   };
 };

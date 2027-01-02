@@ -43,7 +43,8 @@ export const AgentMoveSetting = ({
           <span className="font-medium">Agents can move to Ready and Done</span>
           <span className="text-sm text-muted-foreground">
             When its person says so, an agent can make both moves, within that
-            person&rsquo;s role. When off, people make them here. Saves right
+            person&rsquo;s role. When off, people make them here. Where GitHub
+            moves merged tickets to Done, agents leave Done to it. Saves right
             away.
           </span>
         </span>

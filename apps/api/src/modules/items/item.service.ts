@@ -345,19 +345,31 @@ const finishFeature = async (
   }
 };
 
+/** Whether GitHub moves this project's merged tickets to Done, so agents can't. */
+export const githubMovesDone = (projectId: string) => {
+  return itemRepo.hasDoneOnMerge(projectId);
+};
+
 /**
  * Refuses a move to Ready or Done that an agent may not make. MCP calls it before it saves
- * anything, and `moveItem` again under the item lock, because the item or the project's switch
- * can change in between.
+ * anything, and `moveItem` again under the item lock, because the item, the project's switch
+ * or its GitHub connection can change in between.
  */
 export const checkAgentMove = async (
-  project: AgentMoveProject,
+  project: AgentMoveProject & { id: string },
   item: AgentMoveItem,
   target: AgentMoveTarget,
   db: Prisma.TransactionClient = prisma,
 ) => {
   const children = item.id ? await itemRepo.findChildren(db, item.id) : [];
-  const error = itemRules.agentMoveError(project, item, children, target);
+  const error = itemRules.agentMoveError(
+    project,
+    item,
+    children,
+    target,
+    target.category === 'DONE' &&
+      (await itemRepo.hasDoneOnMerge(project.id, db)),
+  );
   if (error)
     throw apiError(
       error.code === 'people_only' ? 403 : 409,
@@ -398,7 +410,13 @@ export const moveItem = async (
         'forbidden',
         'Only owners and managers can move a ticket to Done',
       );
-    if (agent) await checkAgentMove(item.project, item, target, tx);
+    if (agent)
+      await checkAgentMove(
+        { ...item.project, id: item.projectId },
+        item,
+        target,
+        tx,
+      );
     const error = itemRules.checklistError(
       item.project,
       item.kind,
