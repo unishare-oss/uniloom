@@ -1076,7 +1076,7 @@ describe('mcp write tools (e2e)', () => {
   });
 
   describe('list_projects', () => {
-    it('returns key, name, mode, role, the checklist limits and the agent switch', async () => {
+    it('returns key, name, mode, role, the checklist limits, the agent switch and whether GitHub moves Done', async () => {
       const w = await setup();
       const asOwner = await ok(w.ownerToken, 'list_projects');
       expect(asOwner).toEqual([
@@ -1088,6 +1088,7 @@ describe('mcp write tools (e2e)', () => {
           checklistMin: 3,
           checklistMax: 6,
           agentFullMove: false,
+          githubMovesDone: false,
           url: `http://127.0.0.1:3013/p/${w.id}`,
         },
       ]);

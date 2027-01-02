@@ -1,4 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto';
+import { HTTPException } from 'hono/http-exception';
 import { prisma } from '@/db/prisma.js';
 import { MCP_RESOURCE, startTestApi, read } from './support/test-app.js';
 
@@ -87,15 +88,18 @@ describe('github moves a ticket to Done on merge (e2e)', () => {
     throw new Error(`GitHub delivery ${id} was not applied`);
   };
 
-  /** A Guided project with the switch on, one mapped repo, and slices to try things on. */
-  const setup = async (doneOnMerge = true) => {
+  /** A project with the switch on, one mapped repo, and a feature (or task) to try things on. */
+  const setup = async (
+    doneOnMerge = true,
+    mode: 'GUIDED' | 'STANDARD' = 'GUIDED',
+  ) => {
     const owner = await api.signInReady();
     const prefix = freshPrefix();
     const project = (await read(
       await api.send('POST', '/api/projects', owner.cookie, {
         name: 'GD',
         keyPrefix: prefix,
-        mode: 'GUIDED',
+        mode,
       }),
     )) as { id: string };
     projectIds.push(project.id);
@@ -133,17 +137,21 @@ describe('github moves a ticket to Done on merge (e2e)', () => {
         `/api/projects/${project.id}/items`,
         owner.cookie,
         {
-          kind: 'FEATURE',
+          kind: mode === 'GUIDED' ? 'FEATURE' : 'TASK',
           title: 'feature',
         },
       ),
-    )) as { id: string };
+    )) as { id: string; key: string };
     return {
       owner: owner.cookie,
+      ownerSub: owner.profile.sub,
       project: project.id,
+      prefix,
+      installationId,
       repo,
       states,
       feature: feature.id,
+      featureKey: feature.key,
     };
   };
   type Setup = Awaited<ReturnType<typeof setup>>;
@@ -232,6 +240,32 @@ describe('github moves a ticket to Done on merge (e2e)', () => {
       app: { name: 'CI' },
     },
   });
+
+  /** Calls a tool through /mcp as the person's agent; returns whether it failed and its text. */
+  const tool = async (
+    sub: string,
+    name: string,
+    args: Record<string, unknown> = {},
+  ) => {
+    const res = await api.call('/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${await api.uniauth.signAgentToken(sub, MCP_RESOURCE)}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: args },
+      }),
+    });
+    const { result } = (await res.json()) as {
+      result: { isError?: boolean; content: { text: string }[] };
+    };
+    return { isError: result.isError === true, text: result.content[0].text };
+  };
 
   it('moves an In Review ticket to Done when its PR merges into dev with green checks, recorded as GitHub', async () => {
     const s = await setup();
@@ -420,10 +454,6 @@ describe('github moves a ticket to Done on merge (e2e)', () => {
     expect(await activity(off, quiet.id)).toHaveLength(1);
 
     const owner = await api.signInReady();
-    const token = await api.uniauth.signAgentToken(
-      owner.profile.sub,
-      MCP_RESOURCE,
-    );
     const project = (await read(
       await api.send('POST', '/api/projects', owner.cookie, {
         name: 'MC',
@@ -443,28 +473,12 @@ describe('github moves a ticket to Done on merge (e2e)', () => {
         },
       ),
     )) as { key: string };
-    const res = await api.call('/mcp', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: {
-          name: 'save_item',
-          arguments: { key: created.key, state: 'Done' },
-        },
-      }),
+    const result = await tool(owner.profile.sub, 'save_item', {
+      key: created.key,
+      state: 'Done',
     });
-    const { result } = (await res.json()) as {
-      result: { isError?: boolean; content: { text: string }[] };
-    };
     expect(result.isError).toBe(true);
-    expect(result.content[0].text).toMatch(/^people_only:/);
+    expect(result.text).toMatch(/^people_only:/);
 
     const s = await setup();
     const item = await slice(s);
@@ -487,5 +501,213 @@ describe('github moves a ticket to Done on merge (e2e)', () => {
     await accepted('pull_request', merged);
     await accepted('check_suite', suite(s, 'sha1', 'completed', 'success'));
     expect(await stateKeyOf(item.id)).toBe('in_review');
+  });
+
+  describe('an agent asks for Done, its switch on', () => {
+    const patchProject = async (s: Setup, data: Record<string, boolean>) => {
+      const res = await api.send(
+        'PATCH',
+        `/api/projects/${s.project}`,
+        s.owner,
+        data,
+      );
+      expect(res.status).toBe(200);
+    };
+
+    /** `setup`, with "Agents can move to Ready and Done" on. */
+    const agentSetup = async (mode: 'GUIDED' | 'STANDARD' = 'GUIDED') => {
+      const s = await setup(true, mode);
+      await patchProject(s, { agentFullMove: true });
+      return s;
+    };
+
+    it('answers done_on_merge and saves nothing, for an existing ticket and a new one', async () => {
+      const s = await agentSetup();
+      const item = await slice(s);
+
+      const moved = await tool(s.ownerSub, 'save_item', {
+        key: item.key,
+        title: 'Not saved',
+        state: 'Done',
+      });
+      expect(moved.isError).toBe(true);
+      expect(moved.text).toMatch(/^done_on_merge:/);
+      const after = await tool(s.ownerSub, 'get_item', { key: item.key });
+      expect(JSON.parse(after.text)).toMatchObject({
+        title: 'slice',
+        state: 'In Review',
+      });
+
+      const created = await tool(s.ownerSub, 'save_item', {
+        project: s.prefix,
+        kind: 'FEATURE',
+        title: 'Born done',
+        state: 'Done',
+      });
+      expect(created.text).toMatch(/^done_on_merge:/);
+      const all = await tool(s.ownerSub, 'list_items', { project: s.prefix });
+      expect(
+        (JSON.parse(all.text) as { key: string }[]).map((row) => row.key),
+      ).toEqual([s.featureKey, item.key]);
+    });
+
+    it('shows githubMovesDone in list_projects, until the setting is off', async () => {
+      const s = await agentSetup();
+      const movesDone = async () => {
+        const { text } = await tool(s.ownerSub, 'list_projects');
+        const rows = JSON.parse(text) as {
+          key: string;
+          githubMovesDone: boolean;
+        }[];
+        return rows.find((row) => row.key === s.prefix)?.githubMovesDone;
+      };
+      expect(await movesDone()).toBe(true);
+      await patchProject(s, { doneOnMerge: false });
+      expect(await movesDone()).toBe(false);
+    });
+
+    it('still lets the agent move to Ready, the Owner to Done, and GitHub on merge', async () => {
+      const s = await agentSetup();
+      const planned = await slice(s, 'aligning', false);
+      const ready = await tool(s.ownerSub, 'save_item', {
+        key: planned.key,
+        state: 'Ready',
+      });
+      expect(ready.isError).toBe(false);
+      expect(await stateKeyOf(planned.id)).toBe('ready');
+
+      const byPerson = await slice(s);
+      const done = s.states.find((state) => state.key === 'done')!;
+      const res = await api.send(
+        'POST',
+        `/api/items/${byPerson.id}/move`,
+        s.owner,
+        { stateId: done.id },
+      );
+      expect(res.status).toBe(200);
+      expect(await stateKeyOf(byPerson.id)).toBe('done');
+
+      const byGithub = await slice(s);
+      await accepted('pull_request', pr(s, 1, byGithub.key));
+      await accepted('check_suite', suite(s, 'sha1', 'completed', 'success'));
+      await accepted('pull_request', pr(s, 1, byGithub.key, { merged: true }));
+      expect(await stateKeyOf(byGithub.id)).toBe('done');
+    });
+
+    it.each([
+      [
+        'the setting is off',
+        (s: Setup) => patchProject(s, { doneOnMerge: false }),
+      ],
+      [
+        'the repo is unmapped',
+        async (s: Setup) => {
+          const res = await api.send(
+            'DELETE',
+            `/api/projects/${s.project}/github/repositories/${s.repo.id}`,
+            s.owner,
+          );
+          expect(res.status).toBe(200);
+        },
+      ],
+      [
+        'the repo is removed from the App',
+        (s: Setup) =>
+          accepted('installation_repositories', {
+            action: 'removed',
+            installation: { id: s.installationId, account: { login: 'acme' } },
+            repositories_added: [],
+            repositories_removed: [s.repo],
+          }),
+      ],
+      [
+        'the App is uninstalled',
+        (s: Setup) =>
+          accepted('installation', {
+            action: 'deleted',
+            installation: { id: s.installationId, account: { login: 'acme' } },
+            repositories: [s.repo],
+          }),
+      ],
+    ])(
+      'lets the agent move to Done once %s, when a merge moves nothing',
+      async (_, disconnect) => {
+        const s = await agentSetup();
+        const merged = await slice(s);
+        await accepted('pull_request', pr(s, 1, merged.key));
+        await disconnect(s);
+        await accepted('pull_request', pr(s, 1, merged.key, { merged: true }));
+        expect(await stateKeyOf(merged.id)).toBe('in_review');
+
+        const moved = await tool(s.ownerSub, 'save_item', {
+          key: merged.key,
+          state: 'Done',
+        });
+        expect(moved.isError).toBe(false);
+        expect(await stateKeyOf(merged.id)).toBe('done');
+      },
+    );
+
+    it('never holds back a Standard project, even with both settings on and a mapped repo', async () => {
+      const s = await agentSetup('STANDARD');
+      const moved = await tool(s.ownerSub, 'save_item', {
+        key: s.featureKey,
+        state: 'Done',
+      });
+      expect(moved.isError).toBe(false);
+      expect(JSON.parse(moved.text)).toMatchObject({ state: 'Done' });
+    });
+
+    it('answers people_only while the agent switch is off', async () => {
+      const s = await agentSetup();
+      await patchProject(s, { agentFullMove: false });
+      const item = await slice(s);
+      const moved = await tool(s.ownerSub, 'save_item', {
+        key: item.key,
+        state: 'Done',
+      });
+      expect(moved.text).toMatch(/^people_only:/);
+    });
+
+    it("answers a Member's agent done_on_merge before any role check, and saves nothing", async () => {
+      const s = await agentSetup();
+      const member = await api.signInReady();
+      const added = await api.send(
+        'POST',
+        `/api/projects/${s.project}/members`,
+        s.owner,
+        { email: member.profile.email, role: 'MEMBER' },
+      );
+      expect(added.status).toBe(201);
+      const item = await slice(s);
+      const moved = await tool(member.profile.sub, 'save_item', {
+        key: item.key,
+        title: 'Not saved',
+        state: 'Done',
+      });
+      expect(moved.text).toMatch(/^done_on_merge:/);
+      const after = await tool(s.ownerSub, 'get_item', { key: item.key });
+      expect(JSON.parse(after.text)).toMatchObject({ title: 'slice' });
+    });
+
+    // save_item's first check can pass just before GitHub is connected. Only a direct call can
+    // show that the move itself checks again.
+    it('checks again inside the move', async () => {
+      const s = await agentSetup();
+      const item = await slice(s);
+      const { moveItem } = await import('@/modules/items/item.service.js');
+      const me = (await read(await api.send('GET', '/api/me', s.owner))) as {
+        id: string;
+      };
+      const done = s.states.find((state) => state.key === 'done')!;
+      const error = await moveItem(item.id, me.id, done.id, {
+        clientId: 'claude-code',
+        clientName: 'Claude Code',
+      }).catch((thrown: unknown) => thrown);
+      if (!(error instanceof HTTPException) || !error.res) throw error;
+      expect(error.status).toBe(409);
+      expect(await error.res.json()).toMatchObject({ code: 'done_on_merge' });
+      expect(await stateKeyOf(item.id)).toBe('in_review');
+    });
   });
 });

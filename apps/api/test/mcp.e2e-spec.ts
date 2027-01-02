@@ -337,7 +337,11 @@ describe('mcp (e2e)', () => {
       const { isError, text } = await tool(w.token, 'list_projects');
       expect(isError).toBe(false);
       expect(JSON.parse(text)).toContainEqual(
-        expect.objectContaining({ key: w.keyPrefix, agentFullMove: false }),
+        expect.objectContaining({
+          key: w.keyPrefix,
+          agentFullMove: false,
+          githubMovesDone: false,
+        }),
       );
     });
 

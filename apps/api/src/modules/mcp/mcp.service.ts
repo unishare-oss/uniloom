@@ -94,7 +94,10 @@ const findState = async (projectId: string, name: string, userId: string) => {
   return { project, state };
 };
 
-/** The projects the person belongs to: their role, the checklist limits and the agent switch. */
+/**
+ * The projects the person belongs to: their role, the checklist limits, the agent switch and
+ * whether GitHub moves merged tickets to Done.
+ */
 export const listProjects = async (userId: string) => {
   const projects = await projectService.listProjects(userId);
   return Promise.all(
@@ -109,6 +112,7 @@ export const listProjects = async (userId: string) => {
         checklistMin: project.checklistMin,
         checklistMax: project.checklistMax,
         agentFullMove: project.agentFullMove,
+        githubMovesDone: await itemService.githubMovesDone(project.id),
       };
     }),
   );

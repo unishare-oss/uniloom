@@ -297,9 +297,15 @@ describe('agentMoveError', () => {
     item: Omit<AgentMoveItem, 'id'>,
     target: AgentMoveTarget,
     children: ReturnType<typeof child>[] = [],
+    githubMovesDone = false,
   ) =>
-    agentMoveError(project, { id: 'item', ...item }, children, target)?.code ??
-    null;
+    agentMoveError(
+      project,
+      { id: 'item', ...item },
+      children,
+      target,
+      githubMovesDone,
+    )?.code ?? null;
 
   it('never holds back other states, whatever the switch', () => {
     const off = { ...on, agentFullMove: false };
@@ -361,6 +367,23 @@ describe('agentMoveError', () => {
   it('does not count open children on a move to Ready', () => {
     const feature = { ...slice, kind: 'FEATURE', checklist: [] } as const;
     expect(codeOf(on, feature, ready, [child('STARTED')])).toBeNull();
+  });
+
+  it('leaves Done to GitHub where it makes that move, before asking for In Review or finished children', () => {
+    const inReview = { ...slice, state: review };
+    const open = [child('STARTED')];
+    expect(codeOf(on, inReview, done, [], true)).toBe('done_on_merge');
+    expect(codeOf(on, slice, done, open, true)).toBe('done_on_merge');
+    expect(codeOf(on, { ...slice, state: null }, done, [], true)).toBe(
+      'done_on_merge',
+    );
+  });
+
+  it('changes nothing else where GitHub moves Done: Ready, already Done, the switch off', () => {
+    const off = { ...on, agentFullMove: false };
+    expect(codeOf(on, slice, ready, [], true)).toBeNull();
+    expect(codeOf(on, { ...slice, state: done }, done, [], true)).toBeNull();
+    expect(codeOf(off, slice, done, [], true)).toBe('people_only');
   });
 
   it('wants the minimum checklist on a slice before Ready, when the project requires one', () => {
