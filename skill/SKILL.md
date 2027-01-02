@@ -62,8 +62,9 @@ Each project has a switch, "Agents can move to Ready and Done" (`agentFullMove` 
     child must be Done or Canceled (`children_open`).
   - "Move it to Done", `githubMovesDone` true: GitHub makes this move, and yours answers
     `done_on_merge`. Tick what is met and stop at In Review. While the pull request is open,
-    tell the user GitHub moves the ticket when it merges. If it already merged, there is no
-    pull request or the ticket is a feature, ask the user to move it on the website.
+    tell the user GitHub moves the ticket when it merges, under the conditions in
+    [Branches and pull requests](#branches-and-pull-requests). If it already merged, there
+    is no pull request or the ticket is a feature, ask the user to move it on the website.
   - "Finish it" doesn't mean Done: stop at In Review, or before Done in a Standard project.
 
 ## Branches and pull requests

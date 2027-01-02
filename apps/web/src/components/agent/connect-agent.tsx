@@ -31,7 +31,7 @@ const peopleOnly = [
   "Approve a design",
   "Accept an ADR",
   "Move work to Ready or Done, unless an Owner allows it in Settings",
-  "Move work to Done where GitHub does it on merge",
+  "Move work to Done by hand where GitHub does it on merge",
 ];
 
 /** How to connect a coding agent to Uniloom's MCP server at <this site>/mcp. */

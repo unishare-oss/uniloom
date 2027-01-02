@@ -220,14 +220,14 @@ export const findItemForMove = (tx: Prisma.TransactionClient, id: string) => {
 };
 
 /**
- * Whether GitHub moves this project's merged tickets to Done: a live Guided project (GitHub only
- * moves from In Review) with "Move to Done when merged" on and a mapped repository that is still
- * connected. `findDoneCandidates`
- * (`github.repository.ts`) holds the same condition for GitHub's own move: change both together.
+ * Whether GitHub moves this project's merged tickets to Done: "Move to Done when merged" is on and
+ * a mapped repository is still connected. `findDoneCandidates` (`github.repository.ts`) checks the
+ * same for GitHub's own move: change both together. Guided is checked only here, because GitHub
+ * moves tickets only from In Review, which Standard projects don't have.
  */
 export const hasDoneOnMerge = async (
-  db: Prisma.TransactionClient,
   projectId: string,
+  db: Prisma.TransactionClient = prisma,
 ) => {
   const count = await db.project.count({
     where: {

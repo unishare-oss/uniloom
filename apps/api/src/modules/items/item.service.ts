@@ -347,7 +347,7 @@ const finishFeature = async (
 
 /** Whether GitHub moves this project's merged tickets to Done, so agents can't. */
 export const githubMovesDone = (projectId: string) => {
-  return itemRepo.hasDoneOnMerge(prisma, projectId);
+  return itemRepo.hasDoneOnMerge(projectId);
 };
 
 /**
@@ -362,15 +362,13 @@ export const checkAgentMove = async (
   db: Prisma.TransactionClient = prisma,
 ) => {
   const children = item.id ? await itemRepo.findChildren(db, item.id) : [];
-  const leftToGithub =
-    target.category === 'DONE' &&
-    (await itemRepo.hasDoneOnMerge(db, project.id));
   const error = itemRules.agentMoveError(
     project,
     item,
     children,
     target,
-    leftToGithub,
+    target.category === 'DONE' &&
+      (await itemRepo.hasDoneOnMerge(project.id, db)),
   );
   if (error)
     throw apiError(

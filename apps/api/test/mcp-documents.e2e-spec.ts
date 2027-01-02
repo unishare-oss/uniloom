@@ -29,31 +29,8 @@ describe('mcp document tools (e2e)', () => {
   });
 
   /** Calls a tool through /mcp; returns whether it failed and its text. */
-  const tool = async (
-    token: string,
-    name: string,
-    args: Record<string, unknown> = {},
-  ) => {
-    const res = await api.call('/mcp', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: { name, arguments: args },
-      }),
-    });
-    expect(res.status).toBe(200);
-    const { result } = (await res.json()) as {
-      result: { isError?: boolean; content: { text: string }[] };
-    };
-    return { isError: result.isError === true, text: result.content[0].text };
-  };
+  const tool = (token: string, name: string, args?: Record<string, unknown>) =>
+    api.callTool(token, name, args);
 
   /** A tool call that must succeed; returns its parsed answer. */
   const ok = async (

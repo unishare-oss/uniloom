@@ -273,7 +273,7 @@ export const unmapRepository = (projectId: string, repositoryId: bigint) =>
 /**
  * Unsettled closing links of this pull request whose project moves tickets to Done on merge and
  * still maps its repository, while that repository is live. An unmapped or uninstalled repo moves
- * nothing, whichever event asks. `hasDoneOnMerge` (`item.repository.ts`) holds the same condition
+ * nothing, whichever event asks. `hasDoneOnMerge` (`item.repository.ts`) checks the same settings
  * to keep agents from making this move: change both together.
  */
 export const findDoneCandidates = (

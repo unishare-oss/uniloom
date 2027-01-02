@@ -241,31 +241,17 @@ describe('github moves a ticket to Done on merge (e2e)', () => {
     },
   });
 
-  /** Calls a tool through /mcp as the person's agent; returns whether it failed and its text. */
+  /** Calls a tool as the agent of the person with this uniAuth id. */
   const tool = async (
     sub: string,
     name: string,
-    args: Record<string, unknown> = {},
-  ) => {
-    const res = await api.call('/mcp', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-        authorization: `Bearer ${await api.uniauth.signAgentToken(sub, MCP_RESOURCE)}`,
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: { name, arguments: args },
-      }),
-    });
-    const { result } = (await res.json()) as {
-      result: { isError?: boolean; content: { text: string }[] };
-    };
-    return { isError: result.isError === true, text: result.content[0].text };
-  };
+    args?: Record<string, unknown>,
+  ) =>
+    api.callTool(
+      await api.uniauth.signAgentToken(sub, MCP_RESOURCE),
+      name,
+      args,
+    );
 
   it('moves an In Review ticket to Done when its PR merges into dev with green checks, recorded as GitHub', async () => {
     const s = await setup();
