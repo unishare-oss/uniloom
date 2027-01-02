@@ -17,7 +17,12 @@ import { limitsError } from './project.rules.js';
 /** Creates a project in a mode; the creator becomes its OWNER. */
 export const createProject = async (
   userId: string,
-  input: { name: string; keyPrefix: string; mode: ProjectMode },
+  input: {
+    name: string;
+    keyPrefix: string;
+    mode: ProjectMode;
+    agentFullMove?: boolean;
+  },
 ) => {
   const project = await projectRepo.createProject({
     ...input,
@@ -99,6 +104,7 @@ export const updateProject = async (
     plannedVsActual?: boolean;
     selfClaimAllowed?: boolean;
     doneOnMerge?: boolean;
+    agentFullMove?: boolean;
   },
 ) => {
   await requireRole(projectId, userId, ['OWNER']);

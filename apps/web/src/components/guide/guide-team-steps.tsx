@@ -68,8 +68,15 @@ export const GuideTeamSteps = () => {
               "A feature goes to Done when all its slices are Done or Canceled.",
             ],
             [
-              "Agents never approve",
-              "An agent can't move a ticket to Ready or Done, even an Owner's agent.",
+              "Agents need permission for Ready and Done",
+              <>
+                An agent can&rsquo;t move a ticket to Ready or Done (
+                <code>people_only</code>) unless an Owner turns on{" "}
+                <b>Agents can move to Ready and Done</b> in Settings. Even then
+                a slice needs the project&rsquo;s minimum checklist for Ready,
+                and Done needs every child finished. In a Guided project an
+                agent reaches Done only from In Review.
+              </>,
             ],
           ]}
         />

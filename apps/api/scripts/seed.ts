@@ -75,6 +75,7 @@ const SEED_PROJECTS = {
   TK: 'Seed · Already deleted',
   TN: 'Seed · Mentions',
   TH: 'Seed · GitHub',
+  TB: 'Seed · Agent moves',
 };
 
 /** Shared-account cases use real UniAuth sign-in; the seed must never fabricate acceptance. */
@@ -328,7 +329,7 @@ const seedGuided = async (ownerId: string) => {
   const toDone = await item({
     kind: 'SLICE',
     title:
-      'Agent: save_item with state Done → people_only (agents never move to Ready or Done)',
+      "Agent: save_item with state Done → people_only (this project's agent switch is off)",
     parentId: board.id,
     state: 'In Review',
   });
@@ -371,7 +372,7 @@ const seedGuided = async (ownerId: string) => {
     reTick.key,
     'agent: check_criterion 1 with new evidence → second tick row',
   );
-  note(toDone.key, 'agent: move to Done → people_only');
+  note(toDone.key, 'agent: move to Done → people_only, the switch is off');
   note(toReview.key, 'agent: tick all three, move to In Review → works');
   note(tooMany.key, 'agent: set_criteria with 7 → checklist_max_exceeded');
 
@@ -1775,6 +1776,41 @@ const seedDeleteProject = async (ownerId: string) => {
   );
 };
 
+/** Agent moves (UN-20): the switch is on, and each item says what an agent's move answers. */
+const seedAgentMoves = async (ownerId: string) => {
+  const { project, item } = await seedProject('TB', 'GUIDED', ownerId, []);
+  await updateProject(project.id, ownerId, { agentFullMove: true });
+  const feature = await item({
+    kind: 'FEATURE',
+    title:
+      'Agent: move me to Done → children_open (a slice below is still open)',
+    state: 'In Review',
+  });
+  const short = await item({
+    kind: 'SLICE',
+    title:
+      'Agent: move me to Ready → criteria_incomplete; add a third entry, try again → works',
+    parentId: feature.id,
+    state: 'Aligning',
+  });
+  await addEntries(short.id, ownerId, ['First entry', 'Second entry'], 0);
+  const progress = await item({
+    kind: 'SLICE',
+    title:
+      'Agent: move me to Done → review_required; to In Review, then Done → works',
+    parentId: feature.id,
+    state: 'In Progress',
+  });
+  await addEntries(progress.id, ownerId, ['One', 'Two', 'Three'], 3);
+  note(
+    project.keyPrefix,
+    'Settings: "Agents can move to Ready and Done" is on; turn it off, and the agent gets people_only',
+  );
+  note(feature.key, 'agent: move to Done → children_open');
+  note(short.key, 'agent: move to Ready → criteria_incomplete');
+  note(progress.key, 'agent: move to Done → review_required');
+};
+
 /** GitHub (UN-10): a fake installation with a mapped and an unmapped repo, and a linked pull request. */
 const seedGithub = async (ownerId: string) => {
   const { project, item } = await seedProject('TH', 'STANDARD', ownerId, []);
@@ -1947,6 +1983,7 @@ await seedJoinRequests(owner.id);
 await seedMyRequests(owner.id);
 await seedDeleteProject(owner.id);
 await seedGithub(owner.id);
+await seedAgentMoves(owner.id);
 await addOtherOwners(
   owner.id,
   others.map((user) => user.id),

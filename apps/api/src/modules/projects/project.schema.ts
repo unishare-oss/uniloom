@@ -6,6 +6,7 @@ export const createProjectSchema = z.object({
   /** Items are numbered <keyPrefix>-<n>, e.g. UG-12. */
   keyPrefix: z.string().regex(/^[A-Z]{2,5}$/, '2 to 5 uppercase letters'),
   mode: z.enum(['STANDARD', 'GUIDED']),
+  agentFullMove: z.boolean().optional(),
 });
 
 /** Every field optional; checklist limits are whole numbers, or null for no limit (the service refuses below 1). */
@@ -20,6 +21,7 @@ export const updateProjectSchema = z.object({
   plannedVsActual: z.boolean().optional(),
   selfClaimAllowed: z.boolean().optional(),
   doneOnMerge: z.boolean().optional(),
+  agentFullMove: z.boolean().optional(),
 });
 
 export const projectSchema = z.object({
@@ -38,6 +40,8 @@ export const projectSchema = z.object({
   selfClaimAllowed: z.boolean(),
   /** When on, GitHub moves a ticket from In Review to Done once its closing PR merges into dev or main with green checks. */
   doneOnMerge: z.boolean(),
+  /** When on, agents may move tickets to Ready and Done over MCP, within their person's role. */
+  agentFullMove: z.boolean(),
   nextItemNumber: z.number().int(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

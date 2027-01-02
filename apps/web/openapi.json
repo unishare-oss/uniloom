@@ -278,6 +278,9 @@
                       "STANDARD",
                       "GUIDED"
                     ]
+                  },
+                  "agentFullMove": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -360,6 +363,9 @@
                     "doneOnMerge": {
                       "type": "boolean"
                     },
+                    "agentFullMove": {
+                      "type": "boolean"
+                    },
                     "nextItemNumber": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -390,6 +396,7 @@
                     "plannedVsActual",
                     "selfClaimAllowed",
                     "doneOnMerge",
+                    "agentFullMove",
                     "nextItemNumber",
                     "createdAt",
                     "updatedAt"
@@ -481,6 +488,9 @@
                       "doneOnMerge": {
                         "type": "boolean"
                       },
+                      "agentFullMove": {
+                        "type": "boolean"
+                      },
                       "nextItemNumber": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -511,6 +521,7 @@
                       "plannedVsActual",
                       "selfClaimAllowed",
                       "doneOnMerge",
+                      "agentFullMove",
                       "nextItemNumber",
                       "createdAt",
                       "updatedAt"
@@ -611,6 +622,9 @@
                       "type": "boolean"
                     },
                     "doneOnMerge": {
+                      "type": "boolean"
+                    },
+                    "agentFullMove": {
                       "type": "boolean"
                     },
                     "nextItemNumber": {
@@ -774,6 +788,7 @@
                     "plannedVsActual",
                     "selfClaimAllowed",
                     "doneOnMerge",
+                    "agentFullMove",
                     "nextItemNumber",
                     "createdAt",
                     "updatedAt",
@@ -874,6 +889,9 @@
                   },
                   "doneOnMerge": {
                     "type": "boolean"
+                  },
+                  "agentFullMove": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -951,6 +969,9 @@
                     "doneOnMerge": {
                       "type": "boolean"
                     },
+                    "agentFullMove": {
+                      "type": "boolean"
+                    },
                     "nextItemNumber": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -981,6 +1002,7 @@
                     "plannedVsActual",
                     "selfClaimAllowed",
                     "doneOnMerge",
+                    "agentFullMove",
                     "nextItemNumber",
                     "createdAt",
                     "updatedAt"

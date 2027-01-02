@@ -17,8 +17,8 @@ names the project's key prefix and any personal rules; those win over this skill
 
 ## Before anything
 
-1. `list_projects`: find the project by the key prefix in `AGENTS.md`. Note its mode and its
-   `checklistMin` / `checklistMax`.
+1. `list_projects`: find the project by the key prefix in `AGENTS.md`. Note its mode, its
+   `checklistMin` / `checklistMax` and `agentFullMove` (see [Ready and Done](#ready-and-done)).
 2. `list_items` (filter by state or parent) and `get_item` for the work at hand.
 3. `list_documents` with `kind: "ADR"`, then `get_document` for any that touch the work.
    New work follows accepted ADRs instead of re-arguing them.
@@ -42,10 +42,24 @@ id. People are `"me"`, `"none"` or a member's email.
 
 Small change to a document body: `edit_document` (exact `old` text, once, to `new`). Rewrite: `save_document`.
 
-There is no tool to approve a design, accept an ADR, or move to Ready or Done. People do
-that on the website. There are no comment or commit-link tools yet: record commits as
+There is no tool to approve a design or accept an ADR. People do that on the website. There are no comment or commit-link tools yet: record commits as
 checklist evidence and in the change document. Pull requests link through the GitHub App,
 by the ticket key (see [Branches and pull requests](#branches-and-pull-requests)).
+
+## Ready and Done
+
+Each project has a switch, "Agents can move to Ready and Done" (`agentFullMove` in
+`list_projects`). Only an Owner changes it, on the website.
+
+- **Off** (the default): both moves answer `people_only`. People make them on the website.
+- **On**: you may make them, with your person's role, **only when the user says so**. A
+  project's `AGENTS.md` may allow more.
+  - "Move it to Ready": the slice needs the project's minimum checklist, otherwise
+    `criteria_incomplete`.
+  - "Move it to Done": tick what is met, then move it. In a Guided project go through In
+    Review first (`review_required` otherwise). In both modes every child must be Done or
+    Canceled (`children_open`).
+  - "Finish it" doesn't mean Done: stop at In Review, or before Done in a Standard project.
 
 ## Branches and pull requests
 
@@ -130,7 +144,7 @@ A function never gets its own document.
    [DESIGN.md](DESIGN.md). A choice that outlives the slice gets an
    `ADR` (also with `ticket`); it starts Proposed and the user accepts it.
 6. **Wait.** Tell the user the slices and SPECs are ready to read, with their URLs. Do not
-   write code until the user moves the slice to Ready. Re-read it with `get_item` before
+   write code until the slice is Ready: the user moves it, or tells you to (see [Ready and Done](#ready-and-done)). Re-read it with `get_item` before
    starting. If a SPEC changes after Ready, tell the user: they review it again.
 7. **Build**: `save_item` with `state: "In Progress"`. The PR description closes the
    slice (see [Branches and pull requests](#branches-and-pull-requests)). Tick each item with
@@ -159,8 +173,8 @@ A function never gets its own document.
       Overview, Details (planned vs actual: functions from the SPEC that were built,
       changed or dropped, and anything extra), Links (commits, branch, PR). Add a Mermaid
       diagram for backend flows.
-   3. `save_item` with `state: "In Review"`. Stop there. Done is for people, after merge,
-      or for the GitHub App when the PR merges.
+   3. `save_item` with `state: "In Review"`. Stop there. Done comes after merge: from a person,
+      from the GitHub App, or from you when the user says so and `agentFullMove` is on.
 10. **Tech debt**: a shortcut taken or a problem not fixed now becomes a `TECH_DEBT`
     document created from the ticket where it was found (What, Why it matters, Suggested
     fix). Mention it in your summary.
@@ -201,7 +215,7 @@ same order — confirm, create, build, tick — without the SPEC and the wait fo
 ## Rule errors
 
 Errors come back as `code: message`, such as `criteria_incomplete`,
-`checklist_max_exceeded`, `people_only`, `forbidden`, `guided_only` or `not_found`.
+`checklist_max_exceeded`, `people_only`, `review_required`, `children_open`, `forbidden`, `guided_only` or `not_found`.
 Report them to the user. Do not retry the same call, and do not change the data (drop
 checklist items, reassign, delete) to get past a rule.
 
