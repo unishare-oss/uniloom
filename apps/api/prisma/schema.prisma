@@ -130,7 +130,7 @@ model Project {
   selfClaimAllowed  Boolean     @default(true)
   /// When on, GitHub moves a ticket from In Review to Done once its closing PR merges into dev or main with green checks.
   doneOnMerge       Boolean     @default(false)
-  /// When on, agents may move tickets to Ready and Done over MCP, within their person's role (Uniloom ADR-4).
+  /// When on, agents may move tickets to Ready and Done over MCP, within their person's role (MVP.md §9).
   agentFullMove     Boolean     @default(false)
   /// Next item number. Increment it in the same transaction that creates the item.
   nextItemNumber    Int         @default(1)

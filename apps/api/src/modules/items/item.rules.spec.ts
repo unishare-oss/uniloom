@@ -15,6 +15,7 @@ import {
   mayMoveToDone,
   wouldCreateCycle,
 } from './item.rules.js';
+import type { AgentMoveItem, AgentMoveTarget } from './item.types.js';
 
 describe('kindError', () => {
   it.each([
@@ -290,10 +291,15 @@ describe('agentMoveError', () => {
     kind: 'SLICE',
     state: progress,
     checklist: [{}, {}, {}],
-    children: [],
   } as const;
-  const codeOf = (...args: Parameters<typeof agentMoveError>) =>
-    agentMoveError(...args)?.code ?? null;
+  const codeOf = (
+    project: Parameters<typeof agentMoveError>[0],
+    item: Omit<AgentMoveItem, 'id'>,
+    target: AgentMoveTarget,
+    children: ReturnType<typeof child>[] = [],
+  ) =>
+    agentMoveError(project, { id: 'item', ...item }, children, target)?.code ??
+    null;
 
   it('never holds back other states, whatever the switch', () => {
     const off = { ...on, agentFullMove: false };
@@ -322,9 +328,7 @@ describe('agentMoveError', () => {
 
   it('allows the state it is already in', () => {
     const open = [child('STARTED')];
-    expect(
-      codeOf(on, { ...slice, state: done, children: open }, done),
-    ).toBeNull();
+    expect(codeOf(on, { ...slice, state: done }, done, open)).toBeNull();
     expect(
       codeOf(on, { ...slice, state: ready, checklist: [] }, ready),
     ).toBeNull();
@@ -347,20 +351,16 @@ describe('agentMoveError', () => {
     const open = [child('DONE'), child('STARTED')];
     const finished = [child('DONE'), child('CANCELED')];
     const feature = { ...slice, kind: 'FEATURE', state: review } as const;
-    expect(codeOf(on, { ...feature, children: open }, done)).toBe(
+    expect(codeOf(on, feature, done, open)).toBe('children_open');
+    expect(codeOf(on, feature, done, finished)).toBeNull();
+    expect(codeOf(standard, { ...slice, kind: 'TASK' }, done, open)).toBe(
       'children_open',
     );
-    expect(codeOf(on, { ...feature, children: finished }, done)).toBeNull();
-    expect(
-      codeOf(standard, { ...slice, kind: 'TASK', children: open }, done),
-    ).toBe('children_open');
   });
 
   it('does not count open children on a move to Ready', () => {
     const feature = { ...slice, kind: 'FEATURE', checklist: [] } as const;
-    expect(
-      codeOf(on, { ...feature, children: [child('STARTED')] }, ready),
-    ).toBeNull();
+    expect(codeOf(on, feature, ready, [child('STARTED')])).toBeNull();
   });
 
   it('wants the minimum checklist on a slice before Ready, when the project requires one', () => {

@@ -164,12 +164,12 @@ sequenceDiagram
 
 ### Feature-level vs slice-level
 
-|           | Feature                                    | Slice                               |
-| --------- | ------------------------------------------ | ----------------------------------- |
-| Design    | Overview flow: how the slices fit together | Functions plus detailed flows       |
-| Approval  | The split and the overview, once           | Each slice's design, before Ready   |
-| Checklist | Optional                                   | Required, 3–6                       |
-| Done      | Automatic when all slices are Done         | When a manager marks it after merge |
+|           | Feature                                    | Slice                                                    |
+| --------- | ------------------------------------------ | -------------------------------------------------------- |
+| Design    | Overview flow: how the slices fit together | Functions plus detailed flows                            |
+| Approval  | The split and the overview, once           | Each slice's design, before Ready                        |
+| Checklist | Optional                                   | Required, 3–6                                            |
+| Done      | Automatic when all slices are Done         | When a manager (or their agent, §9) marks it after merge |
 
 ---
 

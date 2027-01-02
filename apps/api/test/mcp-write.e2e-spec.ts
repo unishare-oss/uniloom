@@ -620,11 +620,21 @@ describe('mcp write tools (e2e)', () => {
         key: w.task.key,
         assignee: w.member.profile.email,
       });
+      // The role is checked by the move, after the edit: the error says what was saved.
       const done = await tool(w.memberToken, 'save_item', {
         key: w.task.key,
+        title: 'Saved',
         state: 'Done',
       });
-      expect(done.text).toMatch(/^forbidden:/);
+      expect(done.text).toMatch(
+        new RegExp(
+          `^forbidden: ${w.task.key}'s changes are saved, but it was not moved to Done: `,
+        ),
+      );
+      expect(await now(w.ownerToken, w.task.key)).toEqual({
+        title: 'Saved',
+        state: 'To Do',
+      });
     });
 
     it('goes back to people_only when the switch is turned off, even for a ticket already Done', async () => {
@@ -660,24 +670,38 @@ describe('mcp write tools (e2e)', () => {
       const { id: sliceId } = await prisma.item.findFirstOrThrow({
         where: { projectId: w.id, kind: 'SLICE' },
       });
-      /** The refusal's code, or null when the move went through. */
-      const moveCode = async (itemId: string, key: string) => {
+      /** The refusal as "status code", or null when the move went through. */
+      const refusal = async (itemId: string, key: string) => {
         try {
           await moveItem(itemId, me.id, stateId(key), agent);
           return null;
         } catch (error) {
           if (!(error instanceof HTTPException) || !error.res) throw error;
-          return ((await error.res.json()) as { code: string }).code;
+          const { code } = (await error.res.json()) as { code: string };
+          return `${error.status} ${code}`;
         }
       };
 
       await giveChecklist(w.ownerToken, w.slice.key, true);
-      expect(await moveCode(sliceId, 'done')).toBe('review_required');
+      await moveItem(sliceId, me.id, stateId('in_review'), agent);
+      // Someone else holds the slice's row and takes it out of In Review. The agent's move
+      // started while it was still there, waits for the row, and must see the new state.
+      let waiting: ReturnType<typeof refusal> | undefined;
+      await prisma.$transaction(async (tx) => {
+        await tx.item.update({
+          where: { id: sliceId },
+          data: { stateId: stateId('in_progress') },
+        });
+        waiting = refusal(sliceId, 'done');
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      });
+      expect(await waiting).toBe('409 review_required');
+
       await moveItem(featureId, me.id, stateId('in_review'), agent);
-      expect(await moveCode(featureId, 'done')).toBe('children_open');
+      expect(await refusal(featureId, 'done')).toBe('409 children_open');
 
       await setSwitch(w, false);
-      expect(await moveCode(sliceId, 'ready')).toBe('people_only');
+      expect(await refusal(sliceId, 'ready')).toBe('403 people_only');
       // A person on the website is held to none of this.
       await moveItem(sliceId, me.id, stateId('done'));
       expect((await now(w.ownerToken, w.slice.key)).state).toBe('Done');

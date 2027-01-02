@@ -56,10 +56,10 @@ Each project has a switch, "Agents can move to Ready and Done" (`agentFullMove` 
   project's `AGENTS.md` may allow more.
   - "Move it to Ready": the slice needs the project's minimum checklist, otherwise
     `criteria_incomplete`.
-  - "Move it to Done": tick what is met, move to In Review, then to Done. In a Guided project
-    Done works only from In Review (`review_required`), and in both modes only once every child
-    is Done or Canceled (`children_open`).
-  - "Finish it" is not a word for Done: stop at In Review.
+  - "Move it to Done": tick what is met, then move it. In a Guided project go through In
+    Review first (`review_required` otherwise). In both modes every child must be Done or
+    Canceled (`children_open`).
+  - "Finish it" doesn't mean Done: stop at In Review, or before Done in a Standard project.
 
 ## Branches and pull requests
 

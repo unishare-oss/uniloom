@@ -5,6 +5,11 @@ import type {
   Role,
   StateCategory,
 } from '@/generated/prisma/enums.js';
+import type {
+  AgentMoveItem,
+  AgentMoveProject,
+  AgentMoveTarget,
+} from './item.types.js';
 import { CREATORS } from '@/modules/members/member.service.js';
 
 /** For each kind a mode allows: the kinds its parent may have (null = no parent). */
@@ -193,30 +198,21 @@ export const checklistError = (
   return null;
 };
 
+/** Whether an item in a state of this category is finished: Done or Canceled. */
+export const isFinished = (category: StateCategory) => {
+  return category === 'DONE' || category === 'CANCELED';
+};
+
 /**
- * Why an agent can't move an item to `target`, or null when it can (MVP.md §9). Only Ready and
- * Done are held back, and only for agents: people on the website never get these codes. The
- * person's role and ticked entries are checked by the move itself. A new item has no state yet.
+ * Why an agent can't move an item to `target`, or null when it can (MVP.md §9). Only moves to
+ * Ready and Done are held back, and only for agents: a person on the website is never checked
+ * here. The move itself checks the person's role and that every entry is ticked.
  */
 export const agentMoveError = (
-  project: {
-    mode: ProjectMode;
-    agentFullMove: boolean;
-    checklistRequired: boolean;
-    checklistMin: number | null;
-  },
-  item: {
-    kind: ItemKind;
-    state: { id: string; key: string | null } | null;
-    checklist: readonly unknown[];
-    children: readonly { state: { category: StateCategory } }[];
-  },
-  target: {
-    id: string;
-    key: string | null;
-    name: string;
-    category: StateCategory;
-  },
+  project: AgentMoveProject,
+  item: AgentMoveItem,
+  children: readonly { state: { category: StateCategory } }[],
+  target: AgentMoveTarget,
 ) => {
   const toReady = target.key === 'ready';
   const toDone = target.category === 'DONE';
@@ -232,9 +228,7 @@ export const agentMoveError = (
       code: 'review_required',
       message: `Agents move an item to ${target.name} only from In Review: move it there first`,
     };
-  const open = item.children.filter(
-    (child) => !['DONE', 'CANCELED'].includes(child.state.category),
-  );
+  const open = children.filter((child) => !isFinished(child.state.category));
   if (toDone && open.length > 0)
     return {
       code: 'children_open',
@@ -273,9 +267,6 @@ export const featureDone = (
 ) => {
   return (
     children.length > 0 &&
-    children.every(
-      (child) =>
-        child.state.category === 'DONE' || child.state.category === 'CANCELED',
-    )
+    children.every((child) => isFinished(child.state.category))
   );
 };

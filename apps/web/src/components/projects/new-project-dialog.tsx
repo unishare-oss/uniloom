@@ -55,8 +55,6 @@ export const NewProjectDialog = ({ trigger }: { trigger: ReactElement }) => {
           queryKey: getListProjectsQueryKey(),
         });
         setOpen(false);
-        // Off again, so the next project doesn't start with it on unnoticed.
-        setAgentFullMove(false);
         toast.success(successMessage(res));
         router.push(`/p/${res.data.id}`);
       },
@@ -65,7 +63,14 @@ export const NewProjectDialog = ({ trigger }: { trigger: ReactElement }) => {
   });
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // Every time it opens the switch starts off, so nobody turns it on unnoticed.
+        if (next) setAgentFullMove(false);
+        setOpen(next);
+      }}
+    >
       <DialogTrigger render={trigger} />
       <DialogContent className="sm:max-w-lg">
         <form
