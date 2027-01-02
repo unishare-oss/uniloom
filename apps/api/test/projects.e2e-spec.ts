@@ -205,4 +205,61 @@ describe('projects (e2e)', () => {
     expect(mine.map((w) => w.name)).toContain(name);
     expect(theirs.map((w) => w.name)).not.toContain(name);
   });
+
+  describe('agentFullMove: agents can move to Ready and Done', () => {
+    const createWith = async (cookie: string, body: object) => {
+      const res = await create(cookie, {
+        name: 'Agents',
+        keyPrefix: freshPrefix(),
+        ...body,
+      });
+      expect(res.status).toBe(201);
+      return (await read(res)) as { id: string; agentFullMove: boolean };
+    };
+
+    it.each(['GUIDED', 'STANDARD'])(
+      'is set when a %s project is created, and off when left out',
+      async (mode) => {
+        const { cookie } = await api.signInReady();
+        const on = await createWith(cookie, { mode, agentFullMove: true });
+        const left = await createWith(cookie, { mode });
+        expect([on.agentFullMove, left.agentFullMove]).toEqual([true, false]);
+        const stored = await read(
+          await api.send('GET', `/api/projects/${on.id}`, cookie),
+        );
+        expect(stored.agentFullMove).toBe(true);
+      },
+    );
+
+    it('is changed by an Owner at any time; a Manager or Member gets 403', async () => {
+      const owner = await api.signInReady();
+      const { id } = await createWith(owner.cookie, { mode: 'GUIDED' });
+      const patch = (cookie: string, body: object) =>
+        api.send('PATCH', `/api/projects/${id}`, cookie, body);
+
+      for (const agentFullMove of [true, false, true]) {
+        const res = await patch(owner.cookie, { agentFullMove });
+        expect(res.status).toBe(200);
+        expect((await read(res)).agentFullMove).toBe(agentFullMove);
+      }
+
+      for (const role of ['MANAGER', 'MEMBER']) {
+        const person = await api.signInReady();
+        const added = await api.send(
+          'POST',
+          `/api/projects/${id}/members`,
+          owner.cookie,
+          { email: person.profile.email, role },
+        );
+        expect(added.status).toBe(201);
+        const res = await patch(person.cookie, { agentFullMove: false });
+        expect(res.status).toBe(403);
+        expect(await read(res)).toMatchObject({ code: 'forbidden' });
+      }
+
+      // Another setting saved without it leaves it alone.
+      const renamed = await read(await patch(owner.cookie, { name: 'New' }));
+      expect(renamed).toMatchObject({ name: 'New', agentFullMove: true });
+    });
+  });
 });

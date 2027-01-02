@@ -194,6 +194,62 @@ export const checklistError = (
 };
 
 /**
+ * Why an agent can't move an item to `target`, or null when it can (MVP.md §9). Only Ready and
+ * Done are held back, and only for agents: people on the website never get these codes. The
+ * person's role and ticked entries are checked by the move itself. A new item has no state yet.
+ */
+export const agentMoveError = (
+  project: {
+    mode: ProjectMode;
+    agentFullMove: boolean;
+    checklistRequired: boolean;
+    checklistMin: number | null;
+  },
+  item: {
+    kind: ItemKind;
+    state: { id: string; key: string | null } | null;
+    checklist: readonly unknown[];
+    children: readonly { state: { category: StateCategory } }[];
+  },
+  target: {
+    id: string;
+    key: string | null;
+    name: string;
+    category: StateCategory;
+  },
+) => {
+  const toReady = target.key === 'ready';
+  const toDone = target.category === 'DONE';
+  if (!toReady && !toDone) return null;
+  if (!project.agentFullMove)
+    return {
+      code: 'people_only',
+      message: `Agents cannot move an item to ${target.name} in this project: ask a person to do it on the website`,
+    };
+  if (item.state?.id === target.id) return null;
+  if (toDone && project.mode === 'GUIDED' && item.state?.key !== 'in_review')
+    return {
+      code: 'review_required',
+      message: `Agents move an item to ${target.name} only from In Review: move it there first`,
+    };
+  const open = item.children.filter(
+    (child) => !['DONE', 'CANCELED'].includes(child.state.category),
+  );
+  if (toDone && open.length > 0)
+    return {
+      code: 'children_open',
+      message: `Finish or cancel its child items first: ${open.length} still open`,
+    };
+  const min = project.checklistRequired ? (project.checklistMin ?? 0) : 0;
+  if (toReady && item.kind === 'SLICE' && item.checklist.length < min)
+    return {
+      code: 'criteria_incomplete',
+      message: `It needs at least ${min} checklist entries, it has ${item.checklist.length}`,
+    };
+  return null;
+};
+
+/**
  * Why `labels` can't share one item, or null when they can: names the first group that
  * two of them are in. Labels without a group combine freely.
  */

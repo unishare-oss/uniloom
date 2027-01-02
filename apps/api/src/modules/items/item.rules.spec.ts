@@ -1,4 +1,5 @@
 import {
+  agentMoveError,
   checklistError,
   documentKindsFor,
   creatableDocumentKindsFor,
@@ -247,6 +248,132 @@ describe('checklistError', () => {
     expect(checklistError(project, 'SLICE', [entry('a', false)], done)).toEqual(
       expect.any(String),
     );
+  });
+});
+
+describe('agentMoveError', () => {
+  const on = {
+    mode: 'GUIDED',
+    agentFullMove: true,
+    checklistRequired: true,
+    checklistMin: 3,
+  } as const;
+  const standard = {
+    mode: 'STANDARD',
+    agentFullMove: true,
+    checklistRequired: false,
+    checklistMin: null,
+  } as const;
+  const ready = {
+    id: 'ready',
+    key: 'ready',
+    name: 'Ready',
+    category: 'UNSTARTED',
+  } as const;
+  const done = {
+    id: 'done',
+    key: 'done',
+    name: 'Done',
+    category: 'DONE',
+  } as const;
+  const progress = {
+    id: 'in_progress',
+    key: 'in_progress',
+    name: 'In Progress',
+    category: 'STARTED',
+  } as const;
+  const review = { ...progress, id: 'in_review', key: 'in_review' };
+  const child = (category: 'STARTED' | 'DONE' | 'CANCELED') => ({
+    state: { category },
+  });
+  const slice = {
+    kind: 'SLICE',
+    state: progress,
+    checklist: [{}, {}, {}],
+    children: [],
+  } as const;
+  const codeOf = (...args: Parameters<typeof agentMoveError>) =>
+    agentMoveError(...args)?.code ?? null;
+
+  it('never holds back other states, whatever the switch', () => {
+    const off = { ...on, agentFullMove: false };
+    const canceled = {
+      id: 'canceled',
+      key: 'canceled',
+      name: 'Canceled',
+      category: 'CANCELED',
+    } as const;
+    for (const target of [progress, review, canceled])
+      expect(codeOf(off, slice, target)).toBeNull();
+  });
+
+  it('answers people_only for Ready and Done while the switch is off, even when already there', () => {
+    const off = { ...on, agentFullMove: false };
+    expect(codeOf(off, slice, ready)).toBe('people_only');
+    expect(codeOf(off, slice, done)).toBe('people_only');
+    expect(codeOf(off, { ...slice, state: done }, done)).toBe('people_only');
+    expect(
+      codeOf({ ...standard, agentFullMove: false }, slice, {
+        ...done,
+        key: null,
+      }),
+    ).toBe('people_only');
+  });
+
+  it('allows the state it is already in', () => {
+    const open = [child('STARTED')];
+    expect(
+      codeOf(on, { ...slice, state: done, children: open }, done),
+    ).toBeNull();
+    expect(
+      codeOf(on, { ...slice, state: ready, checklist: [] }, ready),
+    ).toBeNull();
+  });
+
+  it('wants a Guided ticket in In Review before Done, a new one included', () => {
+    expect(codeOf(on, slice, done)).toBe('review_required');
+    expect(codeOf(on, { ...slice, state: null }, done)).toBe('review_required');
+    expect(codeOf(on, { ...slice, state: review }, done)).toBeNull();
+  });
+
+  it('lets a Standard ticket go straight to Done', () => {
+    const target = { ...done, key: null };
+    const task = { ...slice, kind: 'TASK', checklist: [] } as const;
+    expect(codeOf(standard, task, target)).toBeNull();
+    expect(codeOf(standard, { ...task, state: null }, target)).toBeNull();
+  });
+
+  it('wants every child Done or Canceled before Done, in both modes', () => {
+    const open = [child('DONE'), child('STARTED')];
+    const finished = [child('DONE'), child('CANCELED')];
+    const feature = { ...slice, kind: 'FEATURE', state: review } as const;
+    expect(codeOf(on, { ...feature, children: open }, done)).toBe(
+      'children_open',
+    );
+    expect(codeOf(on, { ...feature, children: finished }, done)).toBeNull();
+    expect(
+      codeOf(standard, { ...slice, kind: 'TASK', children: open }, done),
+    ).toBe('children_open');
+  });
+
+  it('does not count open children on a move to Ready', () => {
+    const feature = { ...slice, kind: 'FEATURE', checklist: [] } as const;
+    expect(
+      codeOf(on, { ...feature, children: [child('STARTED')] }, ready),
+    ).toBeNull();
+  });
+
+  it('wants the minimum checklist on a slice before Ready, when the project requires one', () => {
+    const short = { ...slice, checklist: [{}, {}] };
+    expect(codeOf(on, short, ready)).toBe('criteria_incomplete');
+    expect(codeOf(on, slice, ready)).toBeNull();
+    expect(
+      codeOf({ ...on, checklistRequired: false }, short, ready),
+    ).toBeNull();
+    expect(
+      codeOf({ ...on, checklistMin: null }, { ...slice, checklist: [] }, ready),
+    ).toBeNull();
+    expect(codeOf(on, { ...short, kind: 'FEATURE' }, ready)).toBeNull();
   });
 });
 

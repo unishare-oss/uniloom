@@ -346,8 +346,35 @@ const finishFeature = async (
 };
 
 /**
- * Moves an item to another state: who may move it, the Done role check, then the
- * checklist gate. A slice that finishes can finish its feature too.
+ * Refuses a move to Ready or Done that an agent may not make. MCP calls it before it saves
+ * anything, and `moveItem` again under the item lock, because the item or the project's switch
+ * can change in between. `id` is null for an item that isn't created yet.
+ */
+export const checkAgentMove = async (
+  project: Parameters<typeof itemRules.agentMoveError>[0],
+  item: Omit<Parameters<typeof itemRules.agentMoveError>[1], 'children'> & {
+    id: string | null;
+  },
+  target: Parameters<typeof itemRules.agentMoveError>[2],
+  db: Prisma.TransactionClient = prisma,
+) => {
+  const children = item.id ? await itemRepo.findChildren(db, item.id) : [];
+  const error = itemRules.agentMoveError(
+    project,
+    { ...item, children },
+    target,
+  );
+  if (error)
+    throw apiError(
+      error.code === 'people_only' ? 403 : 409,
+      error.code,
+      error.message,
+    );
+};
+
+/**
+ * Moves an item to another state: who may move it, the Done role check, what agents may do,
+ * then the checklist gate. A slice that finishes can finish its feature too.
  */
 export const moveItem = async (
   id: string,
@@ -377,6 +404,7 @@ export const moveItem = async (
         'forbidden',
         'Only owners and managers can move a ticket to Done',
       );
+    if (agent) await checkAgentMove(item.project, item, target, tx);
     const error = itemRules.checklistError(
       item.project,
       item.kind,

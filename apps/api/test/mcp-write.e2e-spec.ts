@@ -1,3 +1,4 @@
+import { HTTPException } from 'hono/http-exception';
 import { prisma } from '@/db/prisma.js';
 import { MCP_RESOURCE, startTestApi, read } from './support/test-app.js';
 
@@ -71,8 +72,8 @@ describe('mcp write tools (e2e)', () => {
       client_name: 'Claude Code',
     });
 
-  /** A Guided project with an owner and a Member, each with an agent token. */
-  const setup = async () => {
+  /** A project with an owner and a Member, each with an agent token. */
+  const setup = async (mode: 'GUIDED' | 'STANDARD' = 'GUIDED') => {
     const owner = await api.signInReady();
     const member = await api.signInReady();
     const keyPrefix = freshPrefix();
@@ -80,7 +81,7 @@ describe('mcp write tools (e2e)', () => {
       await api.send('POST', '/api/projects', owner.cookie, {
         name: 'W',
         keyPrefix,
-        mode: 'GUIDED',
+        mode,
       }),
     )) as { id: string };
     expect(
@@ -295,7 +296,7 @@ describe('mcp write tools (e2e)', () => {
       expect(bad.text).toMatch(/^invalid_state:/);
     });
 
-    it('refuses Ready and Done with people_only, even for an owner, and saves nothing', async () => {
+    it('refuses Ready and Done with people_only while the switch is off, even for an owner, and saves nothing', async () => {
       const w = await withSlice();
       for (const state of ['Ready', 'Done']) {
         const result = await tool(w.ownerToken, 'save_item', {
@@ -383,6 +384,303 @@ describe('mcp write tools (e2e)', () => {
       );
       const after = await ok(w.ownerToken, 'get_item', { key: w.slice.key });
       expect(after.title).toBe('Renamed, then refused');
+    });
+  });
+
+  describe('agent moves to Ready and Done, switch on', () => {
+    /** Turns "Agents can move to Ready and Done" on or off, as the owner on the website. */
+    const setSwitch = async (
+      w: { id: string; owner: { cookie: string } },
+      on: boolean,
+    ) => {
+      const res = await api.send(
+        'PATCH',
+        `/api/projects/${w.id}`,
+        w.owner.cookie,
+        { agentFullMove: on },
+      );
+      expect(res.status).toBe(200);
+    };
+
+    const withOpenSlice = async () => {
+      const w = await withSlice();
+      await setSwitch(w, true);
+      return w;
+    };
+
+    const withTask = async () => {
+      const w = await setup('STANDARD');
+      await setSwitch(w, true);
+      const task = await ok(w.ownerToken, 'save_item', {
+        project: w.keyPrefix,
+        kind: 'TASK',
+        title: 'Task',
+      });
+      return { ...w, task };
+    };
+
+    /** Gives the item three entries, ticked when asked. */
+    const giveChecklist = async (token: string, key: string, tick: boolean) => {
+      await ok(token, 'set_criteria', { key, texts: ['One', 'Two', 'Three'] });
+      if (!tick) return;
+      for (const which of [1, 2, 3])
+        await ok(token, 'check_criterion', { key, which });
+    };
+
+    /** The item's title and state now, to show what a refused call saved. */
+    const now = async (token: string, key: string) => {
+      const { title, state } = await ok(token, 'get_item', { key });
+      return { title, state };
+    };
+
+    it('moves a slice to Ready once it has the minimum checklist, ticked or not', async () => {
+      const w = await withOpenSlice();
+      await ok(w.ownerToken, 'set_criteria', {
+        key: w.slice.key,
+        texts: ['One', 'Two'],
+      });
+      const early = await tool(w.ownerToken, 'save_item', {
+        key: w.slice.key,
+        title: 'Not saved',
+        state: 'Ready',
+      });
+      expect(early.text).toMatch(/^criteria_incomplete:/);
+      expect(await now(w.ownerToken, w.slice.key)).toEqual({
+        title: 'Slice',
+        state: 'Triage',
+      });
+
+      await giveChecklist(w.ownerToken, w.slice.key, false);
+      const moved = await ok(w.ownerToken, 'save_item', {
+        key: w.slice.key,
+        state: 'Ready',
+      });
+      expect(moved.state).toBe('Ready');
+    });
+
+    it('creates a feature in Ready, but no slice in Ready and nothing in Done', async () => {
+      const w = await withOpenSlice();
+      const feature = await ok(w.ownerToken, 'save_item', {
+        project: w.keyPrefix,
+        kind: 'FEATURE',
+        title: 'Born ready',
+        state: 'Ready',
+      });
+      expect(feature.state).toBe('Ready');
+
+      const slice = await tool(w.ownerToken, 'save_item', {
+        project: w.keyPrefix,
+        kind: 'SLICE',
+        title: 'Born ready',
+        parent: w.feature.key,
+        state: 'Ready',
+      });
+      expect(slice.text).toMatch(/^criteria_incomplete:/);
+      const done = await tool(w.ownerToken, 'save_item', {
+        project: w.keyPrefix,
+        kind: 'FEATURE',
+        title: 'Born done',
+        state: 'Done',
+      });
+      expect(done.text).toMatch(/^review_required:/);
+      const all = await ok(w.ownerToken, 'list_items', {
+        project: w.keyPrefix,
+      });
+      expect(all.map((i: { key: string }) => i.key)).toEqual([
+        w.feature.key,
+        w.slice.key,
+        feature.key,
+      ]);
+    });
+
+    it("keeps a Member's agent to the Member's rights", async () => {
+      const w = await withOpenSlice();
+      await giveChecklist(w.ownerToken, w.slice.key, true);
+      const notTheirs = await tool(w.memberToken, 'save_item', {
+        key: w.slice.key,
+        state: 'Ready',
+      });
+      expect(notTheirs.text).toMatch(/^forbidden:/);
+
+      await ok(w.ownerToken, 'save_item', {
+        key: w.slice.key,
+        assignee: w.member.profile.email,
+      });
+      const ready = await ok(w.memberToken, 'save_item', {
+        key: w.slice.key,
+        state: 'Ready',
+      });
+      expect(ready.state).toBe('Ready');
+      await ok(w.memberToken, 'save_item', {
+        key: w.slice.key,
+        state: 'In Review',
+      });
+      const done = await tool(w.memberToken, 'save_item', {
+        key: w.slice.key,
+        state: 'Done',
+      });
+      expect(done.text).toMatch(/^review_locked:/);
+      expect((await now(w.ownerToken, w.slice.key)).state).toBe('In Review');
+    });
+
+    it('moves a Guided ticket to Done only from In Review', async () => {
+      const w = await withOpenSlice();
+      await giveChecklist(w.ownerToken, w.slice.key, true);
+      await ok(w.ownerToken, 'save_item', {
+        key: w.slice.key,
+        state: 'In Progress',
+      });
+      const skipped = await tool(w.ownerToken, 'save_item', {
+        key: w.slice.key,
+        title: 'Not saved',
+        state: 'Done',
+      });
+      expect(skipped.text).toMatch(/^review_required:/);
+      expect(await now(w.ownerToken, w.slice.key)).toEqual({
+        title: 'Slice',
+        state: 'In Progress',
+      });
+
+      await ok(w.ownerToken, 'save_item', {
+        key: w.slice.key,
+        state: 'In Review',
+      });
+      const done = await ok(w.ownerToken, 'save_item', {
+        key: w.slice.key,
+        state: 'Done',
+      });
+      expect(done.state).toBe('Done');
+      // The last slice finishing still finishes its feature.
+      expect((await now(w.ownerToken, w.feature.key)).state).toBe('Done');
+      // Already there: nothing to refuse, nothing to change.
+      const again = await ok(w.ownerToken, 'save_item', {
+        key: w.slice.key,
+        state: 'Done',
+      });
+      expect(again.state).toBe('Done');
+    });
+
+    it('keeps a feature out of Done while a slice is open', async () => {
+      const w = await withOpenSlice();
+      await ok(w.ownerToken, 'save_item', {
+        key: w.feature.key,
+        state: 'In Review',
+      });
+      const open = await tool(w.ownerToken, 'save_item', {
+        key: w.feature.key,
+        title: 'Not saved',
+        state: 'Done',
+      });
+      expect(open.text).toMatch(/^children_open:/);
+      expect(await now(w.ownerToken, w.feature.key)).toEqual({
+        title: 'Feature',
+        state: 'In Review',
+      });
+    });
+
+    it('moves a Standard task straight to Done, once its entries and subtasks allow it', async () => {
+      const w = await withTask();
+      await ok(w.ownerToken, 'set_criteria', {
+        key: w.task.key,
+        texts: ['One'],
+      });
+      const unticked = await tool(w.ownerToken, 'save_item', {
+        key: w.task.key,
+        state: 'Done',
+      });
+      expect(unticked.text).toMatch(/^criteria_incomplete:/);
+      await ok(w.ownerToken, 'check_criterion', { key: w.task.key, which: 1 });
+
+      const subtask = await ok(w.ownerToken, 'save_item', {
+        project: w.keyPrefix,
+        kind: 'SUBTASK',
+        title: 'Subtask',
+        parent: w.task.key,
+      });
+      const open = await tool(w.ownerToken, 'save_item', {
+        key: w.task.key,
+        title: 'Not saved',
+        state: 'Done',
+      });
+      expect(open.text).toMatch(/^children_open:/);
+      expect(await now(w.ownerToken, w.task.key)).toEqual({
+        title: 'Task',
+        state: 'To Do',
+      });
+
+      for (const key of [subtask.key, w.task.key])
+        expect(
+          (await ok(w.ownerToken, 'save_item', { key, state: 'Done' })).state,
+        ).toBe('Done');
+    });
+
+    it("refuses Done to a Member's agent in a Standard project", async () => {
+      const w = await withTask();
+      await ok(w.ownerToken, 'save_item', {
+        key: w.task.key,
+        assignee: w.member.profile.email,
+      });
+      const done = await tool(w.memberToken, 'save_item', {
+        key: w.task.key,
+        state: 'Done',
+      });
+      expect(done.text).toMatch(/^forbidden:/);
+    });
+
+    it('goes back to people_only when the switch is turned off, even for a ticket already Done', async () => {
+      const w = await withTask();
+      await ok(w.ownerToken, 'save_item', { key: w.task.key, state: 'Done' });
+      await setSwitch(w, false);
+      const again = await tool(w.ownerToken, 'save_item', {
+        key: w.task.key,
+        title: 'Not saved',
+        state: 'Done',
+      });
+      expect(again.text).toMatch(/^people_only:/);
+      expect((await now(w.ownerToken, w.task.key)).title).toBe('Task');
+    });
+
+    // save_item checks first and moveItem checks again under the lock. Only a direct call can
+    // show the second check: the ticket or the switch changed after the first one passed.
+    it('checks again inside the move: the switch went off, or the ticket left In Review', async () => {
+      const w = await withOpenSlice();
+      const { moveItem } = await import('@/modules/items/item.service.js');
+      const me = (await read(
+        await api.send('GET', '/api/me', w.owner.cookie),
+      )) as { id: string };
+      const agent = { clientId: 'claude-code', clientName: 'Claude Code' };
+      const states = await prisma.state.findMany({
+        where: { projectId: w.id },
+      });
+      const stateId = (key: string) =>
+        states.find((state) => state.key === key)!.id;
+      const { id: featureId } = await prisma.item.findFirstOrThrow({
+        where: { projectId: w.id, kind: 'FEATURE' },
+      });
+      const { id: sliceId } = await prisma.item.findFirstOrThrow({
+        where: { projectId: w.id, kind: 'SLICE' },
+      });
+      /** The refusal's code, or null when the move went through. */
+      const moveCode = async (itemId: string, key: string) => {
+        try {
+          await moveItem(itemId, me.id, stateId(key), agent);
+          return null;
+        } catch (error) {
+          if (!(error instanceof HTTPException) || !error.res) throw error;
+          return ((await error.res.json()) as { code: string }).code;
+        }
+      };
+
+      await giveChecklist(w.ownerToken, w.slice.key, true);
+      expect(await moveCode(sliceId, 'done')).toBe('review_required');
+      await moveItem(featureId, me.id, stateId('in_review'), agent);
+      expect(await moveCode(featureId, 'done')).toBe('children_open');
+
+      await setSwitch(w, false);
+      expect(await moveCode(sliceId, 'ready')).toBe('people_only');
+      // A person on the website is held to none of this.
+      await moveItem(sliceId, me.id, stateId('done'));
+      expect((await now(w.ownerToken, w.slice.key)).state).toBe('Done');
     });
   });
 
@@ -754,7 +1052,7 @@ describe('mcp write tools (e2e)', () => {
   });
 
   describe('list_projects', () => {
-    it('returns key, name, mode, role and the checklist limits', async () => {
+    it('returns key, name, mode, role, the checklist limits and the agent switch', async () => {
       const w = await setup();
       const asOwner = await ok(w.ownerToken, 'list_projects');
       expect(asOwner).toEqual([
@@ -765,6 +1063,7 @@ describe('mcp write tools (e2e)', () => {
           role: 'OWNER',
           checklistMin: 3,
           checklistMax: 6,
+          agentFullMove: false,
           url: `http://127.0.0.1:3013/p/${w.id}`,
         },
       ]);

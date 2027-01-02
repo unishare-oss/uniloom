@@ -157,6 +157,9 @@ describe('item activity (e2e)', () => {
     const { addChecklistEntry } =
       await import('@/modules/items/checklist.service.js');
     const ready = w.states.find((state) => state.key === 'ready')!;
+    await w.send('PATCH', `/api/projects/${w.projectId}`, {
+      agentFullMove: true,
+    });
     await moveItem(w.feature.id, w.me.id, ready.id, {
       clientId: 'claude-code',
       clientName: 'Claude Code',
