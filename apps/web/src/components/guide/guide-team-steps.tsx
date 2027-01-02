@@ -75,7 +75,9 @@ export const GuideTeamSteps = () => {
                 <b>Agents can move to Ready and Done</b> in Settings. Even then
                 a slice needs the project&rsquo;s minimum checklist for Ready,
                 and Done needs every child finished. In a Guided project an
-                agent reaches Done only from In Review.
+                agent reaches Done only from In Review. Where GitHub moves
+                merged tickets to Done, agents can&rsquo;t (
+                <code>done_on_merge</code>): GitHub or a person does.
               </>,
             ],
           ]}

@@ -80,7 +80,8 @@ export const GithubSettings = ({
             <span className="text-sm text-muted-foreground">
               A ticket in In Review moves to Done when its pull request merges
               into dev or main, its checks passed, its checklist is ticked and
-              nothing blocks it.
+              nothing blocks it. With a mapped repo, agents then leave Done to
+              GitHub.
             </span>
           </span>
           <Switch

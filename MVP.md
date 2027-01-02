@@ -265,6 +265,7 @@ Agents connect with `claude mcp add` to `https://<api>/mcp` (Streamable HTTP), s
 
 - To Ready: a slice needs the project's minimum checklist, otherwise `criteria_incomplete`.
 - To Done: in a Guided project only from In Review (`review_required`), and in both modes only when every child is Done or Canceled (`children_open`).
+- Where GitHub moves merged tickets to Done, agents can't (`done_on_merge`): a Guided project with "Move to Done when merged" on and a connected repository mapped. GitHub or a person makes that move. Ready stays as above.
 - While it is off, both moves answer `people_only`.
 
 People on the website are not held to these extra rules.

@@ -18,7 +18,8 @@ names the project's key prefix and any personal rules; those win over this skill
 ## Before anything
 
 1. `list_projects`: find the project by the key prefix in `AGENTS.md`. Note its mode, its
-   `checklistMin` / `checklistMax` and `agentFullMove` (see [Ready and Done](#ready-and-done)).
+   `checklistMin` / `checklistMax`, `agentFullMove` and `githubMovesDone` (see
+   [Ready and Done](#ready-and-done)).
 2. `list_items` (filter by state or parent) and `get_item` for the work at hand.
 3. `list_documents` with `kind: "ADR"`, then `get_document` for any that touch the work.
    New work follows accepted ADRs instead of re-arguing them.
@@ -56,9 +57,13 @@ Each project has a switch, "Agents can move to Ready and Done" (`agentFullMove` 
   project's `AGENTS.md` may allow more.
   - "Move it to Ready": the slice needs the project's minimum checklist, otherwise
     `criteria_incomplete`.
-  - "Move it to Done": tick what is met, then move it. In a Guided project go through In
-    Review first (`review_required` otherwise). In both modes every child must be Done or
-    Canceled (`children_open`).
+  - "Move it to Done", `githubMovesDone` false: tick what is met, then move it. In a Guided
+    project go through In Review first (`review_required` otherwise). In both modes every
+    child must be Done or Canceled (`children_open`).
+  - "Move it to Done", `githubMovesDone` true: GitHub makes this move, and yours answers
+    `done_on_merge`. Tick what is met and stop at In Review. While the pull request is open,
+    tell the user GitHub moves the ticket when it merges. If it already merged, there is no
+    pull request or the ticket is a feature, ask the user to move it on the website.
   - "Finish it" doesn't mean Done: stop at In Review, or before Done in a Standard project.
 
 ## Branches and pull requests
@@ -174,7 +179,8 @@ A function never gets its own document.
       changed or dropped, and anything extra), Links (commits, branch, PR). Add a Mermaid
       diagram for backend flows.
    3. `save_item` with `state: "In Review"`. Stop there. Done comes after merge: from a person,
-      from the GitHub App, or from you when the user says so and `agentFullMove` is on.
+      from the GitHub App, or from you when the user says so, `agentFullMove` is on and
+      `githubMovesDone` is false.
 10. **Tech debt**: a shortcut taken or a problem not fixed now becomes a `TECH_DEBT`
     document created from the ticket where it was found (What, Why it matters, Suggested
     fix). Mention it in your summary.
@@ -215,7 +221,7 @@ same order — confirm, create, build, tick — without the SPEC and the wait fo
 ## Rule errors
 
 Errors come back as `code: message`, such as `criteria_incomplete`,
-`checklist_max_exceeded`, `people_only`, `review_required`, `children_open`, `forbidden`, `guided_only` or `not_found`.
+`checklist_max_exceeded`, `people_only`, `done_on_merge`, `review_required`, `children_open`, `forbidden`, `guided_only` or `not_found`.
 Report them to the user. Do not retry the same call, and do not change the data (drop
 checklist items, reassign, delete) to get past a rule.
 
